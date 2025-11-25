@@ -1,0 +1,273 @@
+import pygame as pg
+from typing import override, TYPE_CHECKING
+
+from src.scenes.overlay_base import OverlayBase
+from src.utils import load_font
+from src.interface.components import Button
+
+if TYPE_CHECKING:
+    from src.core import GameManager
+
+
+class BackpackOverlay(OverlayBase):
+    def __init__(self, game_manager: "GameManager"):
+        #Overlay
+        super().__init__(overlay_mode=True)
+        self.game_manager = game_manager
+
+        #Cache for monster & item sprites
+        self._sprite_cache: dict[tuple[str, tuple[int, int]], pg.Surface] = {}
+
+        #Smaller font:
+        try:
+            self.small_font = load_font("Minecraft.ttf", 16)
+        except Exception:
+            self.small_font = pg.font.Font(None, 16)
+
+        #Paging setup for monster cards
+        self.page_index = 0
+        self.monsters_per_page = 6
+        self.page_font = load_font("Minecraft.ttf", 18)
+
+        #Small page buttons
+        prev_img = "UI/raw/UI_Flat_ButtonMinus01a.png"
+        next_img = "UI/raw/UI_Flat_ButtonPlus01a.png"
+        px = self.banner_rect.centerx
+        size, margin = 20, 80
+
+        py = self.banner_rect.top + margin
+        self.button_prev = Button(prev_img, prev_img, px, py+40, size, 
+                                  size, lambda: self._prev_page())
+        py = self.banner_rect.bottom - margin
+        self.button_next = Button(next_img, next_img, px, py, size, 
+                                  size, lambda: self._next_page())
+
+
+    #Generic sprite loader
+    def _get_sprite(self, data: dict, size: tuple[int, int]) -> pg.Surface | None:
+        path = data.get("sprite_path")
+        if not path:
+            return None
+        key = (path, size)
+        if key in self._sprite_cache:
+            return self._sprite_cache[key]
+        full_path = path
+        if not full_path.startswith("assets/"):
+            full_path = f"assets/images/{full_path}"
+        try:
+            img = pg.image.load(full_path).convert_alpha()
+            img = pg.transform.scale(img, size)
+        except Exception:
+            return None
+        self._sprite_cache[key] = img
+        return img
+    
+    #Helper functions
+    def _all_monsters(self) -> list[dict]:
+        bag = self.game_manager.bag
+        return getattr(bag, "_monsters_data", [])
+
+    def _max_page_index(self) -> int:
+        mons = self._all_monsters()
+        if not mons:
+            return 0
+        return max(0, (len(mons) - 1) // self.monsters_per_page)
+
+    def _visible_monsters(self) -> list[dict]:
+        mons = self._all_monsters()
+        start = self.page_index * self.monsters_per_page
+        end   = start + self.monsters_per_page
+        return mons[start:end]
+
+    def _next_page(self):
+        if self.page_index < self._max_page_index():
+            self.page_index += 1
+
+    def _prev_page(self):
+        if self.page_index > 0:
+            self.page_index -= 1
+
+
+    @override
+    def update(self, dt: float) -> None:
+        #X button
+        super().update(dt)
+        #Page buttons
+        self.button_prev.update(dt)
+        self.button_next.update(dt)
+
+    @override
+    def draw(self, screen: pg.Surface) -> None:
+        #Dim + banner + X button
+        super().draw(screen)
+
+        #Basic layout
+        left_x  = self.banner_rect.left + 40
+        right_x = self.banner_rect.centerx + 40
+        top_y   = self.banner_rect.top + 40
+
+        #Heading
+        heading_surface = self.heading_font.render("BACKPACK", True, (24, 24, 24))
+        heading_shadow  = self.heading_font.render("BACKPACK", True, (240, 240, 240))
+        screen.blit(heading_shadow, (left_x + 3, top_y + 3))
+        screen.blit(heading_surface, (left_x, top_y))
+
+        #Bag data as dict
+        bag = getattr(self.game_manager, "bag", None)
+        bag_dict: dict = {}
+        if bag is not None and hasattr(bag, "to_dict"):
+            try:
+                raw = bag.to_dict()
+                if isinstance(raw, dict):
+                    bag_dict = raw
+            except Exception:
+                bag_dict = {}
+        items = bag_dict.get("items", []) or []
+        monsters = self._visible_monsters()
+        max_cards = len(monsters)
+
+        #Monster side
+        mons_title_y = top_y + self.heading_font.get_height() + 16
+        title_mon = self.section_font.render("Monsters", True, (24, 24, 24))
+        screen.blit(title_mon, (left_x, mons_title_y))
+
+        card_y_start     = mons_title_y + title_mon.get_height() + 8
+        max_cards        = min(6, len(monsters))
+        base_card_height = 72
+        card_gap         = 8
+
+        if max_cards > 0:
+            available_height = self.banner_rect.bottom - 40 - card_y_start
+            card_height = min(base_card_height, max(48, (available_height - (max_cards - 1) * card_gap) // max_cards))
+        else:
+            card_height = base_card_height
+
+        card_width = (self.banner_rect.width // 2) - 60
+
+        #Left side: monster cards
+        y = card_y_start
+        if max_cards > 0:
+            for mon in monsters[:max_cards]:
+                card_rect = pg.Rect(left_x, y, card_width, card_height)
+                pg.draw.rect(screen, (230, 170, 80), card_rect, border_radius=8)
+                inner = card_rect.inflate(-4, -4)
+                pg.draw.rect(screen, (255, 220, 140), inner, border_radius=8)
+
+                if isinstance(mon, dict):
+                    name   = mon.get("name", "???")
+                    level  = mon.get("level")
+                    hp     = mon.get("hp")
+                    max_hp = mon.get("max_hp")
+                    sprite = self._get_sprite(mon, (48, 48))
+                else:
+                    name   = getattr(mon, "name", "???")
+                    level  = getattr(mon, "level", None)
+                    hp     = getattr(mon, "hp", None)
+                    max_hp = getattr(mon, "max_hp", None)
+                    sprite = None
+
+                #Sprite
+                if sprite is not None:
+                    img_rect = sprite.get_rect()
+                    img_rect.left = inner.left + 8
+                    img_rect.centery = inner.centery
+                    screen.blit(sprite, img_rect)
+                    text_x = img_rect.right + 8
+                else:
+                    text_x = inner.left + 8
+
+                #Name
+                name_surface = self.section_font.render(name, True, (24, 24, 24))
+                name_y = inner.top + 9
+                screen.blit(name_surface, (text_x, name_y))
+
+                #HP bar, Level, HP text
+                if hp is not None and max_hp is not None and max_hp > 0:
+                    ratio = max(0.0, min(1.0, float(hp) / float(max_hp)))
+
+                    #One text row under the name
+                    text_row_y = name_y + 4
+
+                    #Level
+                    if level is not None:
+                        lvl_surface = self.small_font.render(f"Lv {level}", True, (24, 24, 24))
+                        lvl_x = inner.centerx + 24
+                        screen.blit(lvl_surface, (lvl_x, text_row_y))
+
+                    #HP text
+                    hp_surface = self.small_font.render(f"{hp}/{max_hp}", True, (24, 24, 24))
+                    hp_x = inner.right - hp_surface.get_width() - 8
+                    screen.blit(hp_surface, (hp_x, text_row_y))
+
+                    #HP bar
+                    bar_margin_x = 62
+                    bar_width  = inner.width - 2 * bar_margin_x
+                    bar_height = 10
+                    bar_x = inner.left + bar_margin_x
+                    bar_y = inner.bottom - bar_height - 6
+
+                    bar_rect = pg.Rect(bar_x, bar_y, bar_width, bar_height)
+                    pg.draw.rect(screen, (60, 40, 40), bar_rect, border_radius=4)
+                    fill_rect = pg.Rect(bar_x, bar_y, int(bar_width * ratio), bar_height)
+                    pg.draw.rect(screen, (60, 200, 80), fill_rect, border_radius=4)
+
+                y += card_height + card_gap
+        else:
+            txt = self.value_font.render("(no monsters)", True, (96, 96, 96))
+            screen.blit(txt, (left_x, card_y_start))
+
+        #Right side: items
+        items_title_y = top_y + self.heading_font.get_height() + 16
+        title_items = self.section_font.render("Items", True, (24, 24, 24))
+        screen.blit(title_items, (right_x, items_title_y))
+
+        item_card_y      = items_title_y + title_items.get_height() + 8
+        item_card_width  = self.banner_rect.right - right_x - 40
+        item_card_height = 56
+        item_gap         = 8
+
+        if items:
+            for it in items:
+                card_rect = pg.Rect(right_x, item_card_y, item_card_width, item_card_height)
+                pg.draw.rect(screen, (230, 170, 80), card_rect, border_radius=8)
+                inner = card_rect.inflate(-4, -4)
+                pg.draw.rect(screen, (255, 240, 170), inner, border_radius=8)
+
+                if isinstance(it, dict):
+                    name   = it.get("name", "???")
+                    count  = it.get("count", 0)
+                    sprite = self._get_sprite(it, (32, 32))
+                else:
+                    name   = getattr(it, "name", "???")
+                    count  = getattr(it, "count", 0)
+                    sprite = None
+
+                #Icon
+                if sprite is not None:
+                    img_rect = sprite.get_rect()
+                    img_rect.left = inner.left + 8
+                    img_rect.centery = inner.centery
+                    screen.blit(sprite, img_rect)
+                    text_x = img_rect.right + 8
+                else:
+                    text_x = inner.left + 8
+
+                #Label
+                label_surface = self.section_font.render(f"{name} x{count}", True, (24, 24, 24))
+                label_pos = (text_x, inner.centery - label_surface.get_height() // 2)
+                screen.blit(label_surface, label_pos)
+                item_card_y += item_card_height + item_gap
+        else:
+            txt = self.value_font.render("(no items)", True, (96, 96, 96))
+            screen.blit(txt, (right_x, item_card_y))
+
+        #Buttons
+        self.button_prev.draw(screen)
+        self.button_next.draw(screen)
+
+        #Page label
+        page_text = f"Page {self.page_index + 1} / {self._max_page_index() + 1}"
+        txt_surf = self.page_font.render(page_text, True, (24, 24, 24))
+        tx = screen.get_width() // 2 - int(txt_surf.get_width() / (1.2))
+        ty = self.button_prev.hitbox.top - txt_surf.get_height() - 4
+        screen.blit(txt_surf, (tx, ty))

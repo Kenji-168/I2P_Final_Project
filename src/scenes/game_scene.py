@@ -1,0 +1,263 @@
+import pygame as pg
+
+from src.scenes.scene import Scene
+from src.core import GameManager, OnlineManager
+from src.utils import Logger, PositionCamera, GameSettings, Position
+from src.core.services import sound_manager, input_manager
+from src.sprites import Sprite
+from src.interface.components import Button
+from src.core.services import scene_manager
+from src.scenes.setting_scene import SettingsOverlay
+from src.scenes.backpack_overlay import BackpackOverlay
+from src.scenes.battle_overlay import BattleOverlay
+from src.scenes.bush_overlay import BushOverlay
+from typing import override
+
+class GameScene(Scene):
+    game_manager: GameManager
+    online_manager: OnlineManager | None
+    sprite_online: Sprite
+
+    def __init__(self):
+        super().__init__()
+        #Game Manager
+        manager = GameManager.load("saves/game0.json")
+        if manager is None:
+            Logger.error("Failed to load game manager")
+            exit(1)
+        self.game_manager = manager
+
+        # Button sizes & positions
+        Size = 50
+        px, py = GameSettings.SCREEN_WIDTH, 50
+
+        #Backpack Overlay
+        self.backpack_visible = False
+        self.backpack_overlay = BackpackOverlay(self.game_manager)
+        self.backpack_overlay.on_close = lambda: self._toggle_backpack()
+
+        #Settings overlay (reused from setting_scene)
+        self.settings_visible = False
+        self.settings_overlay = SettingsOverlay()
+        
+        # In-game:
+        self.settings_overlay.on_close = lambda: self._toggle_settings()          # X → close overlay
+        self.settings_overlay.on_back  = lambda: scene_manager.change_scene("menu")   # Back → main menu
+        self.settings_overlay.on_save  = lambda: self._save_game()
+        self.settings_overlay.on_load  = lambda: self._load_game()
+        self.settings_overlay.message_text = "Press back to go to main menu"
+
+        #Battle overlay
+        self.battle_overlay: BattleOverlay | None = None
+        self.current_battle_trainer = None  # keep track of who you're fighting
+
+        #Setting button
+        self.setting_button = Button("UI/button_setting.png", "UI/button_setting_hover.png",
+                                     px - 2 * Size, py, Size, Size, lambda: self._toggle_settings())
+        #Backpack button
+        self.backpack_button = Button("UI/button_backpack.png", "UI/button_backpack_hover.png",
+                                      px - 3 * Size - 10, py, Size, Size, lambda: self._toggle_backpack())
+
+        #Online Manager
+        if GameSettings.IS_ONLINE:
+            self.online_manager = OnlineManager()
+        else:
+            self.online_manager = None
+        self.sprite_online = Sprite("ingame_ui/options1.png", (GameSettings.TILE_SIZE, GameSettings.TILE_SIZE))
+
+    #Save/load helper functions
+    def _save_game(self):
+        if self.game_manager:
+            self.game_manager.save("saves/game0.json")
+    
+    def _load_game(self):
+        loaded = GameManager.load("saves/game0.json")
+        if loaded is not None:
+            self.game_manager = loaded
+            self.backpack_overlay.game_manager = self.game_manager
+
+    #Settings Overlay Toggle
+    def _toggle_settings(self):
+        self.settings_visible = not self.settings_visible
+        if self.settings_visible:
+            self.settings_overlay._pull_external_state()
+
+    def _close_settings(self):
+        self.settings_visible = False
+
+    #Backpack Overlay Toggle
+    def _toggle_backpack(self):
+        self.backpack_visible = not self.backpack_visible
+        if self.backpack_visible:
+            #Make sure only one overlay is open at a time
+            self.settings_visible = False
+
+
+    #Trainer battle helper functions
+    def _start_battle(self, trainer):
+        self.current_battle_trainer = trainer
+        #Enemy team
+        enemy_team = trainer.monsters
+        #Player team
+        bag = self.game_manager.bag
+        bag_dict = bag.to_dict()
+        player_team = bag_dict.get("monsters", []) or []
+        #Create overlay
+        self.battle_overlay = BattleOverlay(enemy_team, player_team, bag)
+        self.battle_overlay.on_finish = self._end_battle
+
+    def _end_battle(self):
+        if self.battle_overlay is None:
+            return
+        overlay = self.battle_overlay
+        trainer = self.current_battle_trainer
+        #Mark enemy as defeated & give coins
+        if overlay.player_won and trainer is not None:
+            trainer.defeated = True
+            self._give_reward_coins(overlay.reward_coins)
+        # Clear current battle state
+        self.battle_overlay = None
+        self.current_battle_trainer = None
+
+    def _give_reward_coins(self, amount: int) -> None:
+        if amount <= 0:
+            return
+        for item in self.game_manager.bag._items_data:
+            if item["name"] == "Coins":
+                item["count"] += amount
+                break
+
+    
+    #Bush battle helper functions
+    def _start_bush_battle(self):
+        wild = self.game_manager.get_random_wild_monster()
+        if wild is None:
+            return
+
+        #Player team from bag
+        bag = self.game_manager.bag
+        bag_dict = bag.to_dict()
+        player_team = bag_dict.get("monsters", []) or []
+
+        #Create bush overlay
+        self.current_battle_trainer = None
+        self.battle_overlay = BushOverlay(wild, player_team, bag)
+        self.battle_overlay.on_finish = self._end_battle
+
+    def _player_in_bush(self) -> bool:
+        if self.game_manager.player is None:
+            return False
+        pos = self.game_manager.player.position
+        player_rect = pg.Rect(pos.x, pos.y, GameSettings.TILE_SIZE, GameSettings.TILE_SIZE)
+        for brect in self.game_manager.current_map.bush_rects:
+            if player_rect.colliderect(brect):
+                return True
+        return False
+
+    @override
+    def enter(self) -> None:
+        sound_manager.play_bgm("RBY 103 Pallet Town.ogg")
+        if self.online_manager:
+            self.online_manager.enter()
+
+    @override
+    def exit(self) -> None:
+        if self.online_manager:
+            self.online_manager.exit()
+
+    @override
+    def update(self, dt: float):
+        #If in battle, only update battle overlay
+        if self.battle_overlay is not None:
+            self.battle_overlay.update(dt)
+            return
+
+        #Scene switching (teleport)
+        self.game_manager.try_switch_map()
+
+        #ESC toggles overlay
+        if input_manager.key_pressed(pg.K_ESCAPE):
+            if self.settings_visible:
+                self._toggle_settings()
+            elif self.backpack_visible:
+                self._toggle_backpack()
+            else:
+                self._toggle_settings()
+        
+        #Other overlays
+        if self.settings_visible:
+            self.settings_overlay.update(dt)
+            return
+        
+        if self.backpack_visible:
+            self.backpack_overlay.update(dt)
+            return
+
+        #UI buttons
+        self.setting_button.update(dt)
+        self.backpack_button.update(dt)
+
+        #Player & enemies
+        if self.game_manager.player:
+            self.game_manager.player.update(dt)
+        for enemy in self.game_manager.current_enemy_trainers:
+            enemy.update(dt)
+
+        #Bag
+        self.game_manager.bag.update(dt)
+
+        #Online manager
+        if self.game_manager.player is not None and self.online_manager is not None:
+            _ = self.online_manager.update(self.game_manager.player.position.x,
+                                           self.game_manager.player.position.y,
+                                           self.game_manager.current_map.path_name)
+        
+        #Enemy trainer battle detection & trigger
+        active_trainer = None
+        for enemy in self.game_manager.current_enemy_trainers:
+            if getattr(enemy, "detected", False) and not getattr(enemy, "defeated", False):
+                active_trainer = enemy
+                break
+        if input_manager.key_pressed(pg.K_RETURN):
+            if active_trainer is not None:
+                self._start_battle(active_trainer)
+            elif self._player_in_bush():
+                self._start_bush_battle()
+            
+    @override
+    def draw(self, screen: pg.Surface):
+        if self.game_manager.player:
+            camera = self.game_manager.player.camera
+            self.game_manager.current_map.draw(screen, camera)
+            self.game_manager.player.draw(screen, camera)
+        else:
+            camera = PositionCamera(0, 0)
+            self.game_manager.current_map.draw(screen, camera)
+
+        for enemy in self.game_manager.current_enemy_trainers:
+            enemy.draw(screen, camera)
+
+        # UI
+        self.game_manager.bag.draw(screen)
+        self.setting_button.draw(screen)
+        self.backpack_button.draw(screen)
+
+        # Overlays (Settings/ Backpack)
+        if self.settings_visible:
+            self.settings_overlay.draw(screen)
+        elif self.backpack_visible:
+            self.backpack_overlay.draw(screen)
+        
+        #Battle overlay ALWAYS on top if present
+        if self.battle_overlay is not None:
+            self.battle_overlay.draw(screen)
+
+        # Online markers
+        if self.online_manager and self.game_manager.player:
+            list_online = self.online_manager.get_list_players()
+            for player in list_online:
+                if player["map"] == self.game_manager.current_map.path_name:
+                    cam = self.game_manager.player.camera
+                    pos = cam.transform_position_as_position(Position(player["x"], player["y"]))
+                    self.sprite_online.update_pos(pos)
+                    self.sprite_online.draw(screen)
