@@ -236,4 +236,9 @@ uv.lock
 
 log.txt
 
+/.venv
+
 /venv
+
+/specs
+
