@@ -8,7 +8,7 @@ class Map:
     path_name: str
     tmxdata: pytmx.TiledMap
     # Position Argument
-    spawn: Position
+    _spawns: list[tuple[str, Position]]
     teleporters: list[Teleport]
     # Rendering Properties
     _surface: pg.Surface
@@ -16,11 +16,11 @@ class Map:
     _teleport_map: list[tuple[pg.Rect, Teleport]]
     _bush_map: list[pg.Rect]
 
-    def __init__(self, path: str, tp: list[Teleport], spawn: Position):
+    def __init__(self, path: str, tp: list[Teleport], spawns: list[tuple[str, Position]]):
         self.path_name = path
         self.tmxdata = load_tmx(path)
-        self.spawn = spawn
         self.teleporters = tp
+        self._spawns = spawns
 
         pixel_w = self.tmxdata.width * GameSettings.TILE_SIZE
         pixel_h = self.tmxdata.height * GameSettings.TILE_SIZE
@@ -57,7 +57,6 @@ class Map:
         for collision_rect in self._collision_map:
             if rect.colliderect(collision_rect):
                 return True
-            
         return False
         
     def check_teleport(self, pos: Position) -> Teleport | None:
@@ -113,19 +112,30 @@ class Map:
             rect = pg.Rect(px, py, GameSettings.TILE_SIZE, GameSettings.TILE_SIZE)
             rects.append((rect, tp))
         return rects
+    
+    def get_spawn_for(self, from_map: str) -> Position:
+        for fm, pos in self._spawns:
+            if fm == from_map:
+                return pos.copy()
 
     @classmethod
     def from_dict(cls, data: dict) -> "Map":
         tp = [Teleport.from_dict(t) for t in data["teleport"]]
-        pos = Position(data["player"]["x"] * GameSettings.TILE_SIZE, data["player"]["y"] * GameSettings.TILE_SIZE)
-        return cls(data["path"], tp, pos)
+        spawns: list[tuple[str, Position]] = []
+        player_spawn = data.get("player")
+        for entry in player_spawn:
+            from_map = entry.get("from")
+            x_cord = entry["pos"]["x"] * GameSettings.TILE_SIZE
+            y_cord = entry["pos"]["y"] * GameSettings.TILE_SIZE
+            spawns.append((from_map, Position(x_cord, y_cord)))
+        return cls(data["path"], tp, spawns)
 
     def to_dict(self):
-        return {
-            "path": self.path_name,
-            "teleport": [t.to_dict() for t in self.teleporters],
-            "player": {
-                "x": self.spawn.x // GameSettings.TILE_SIZE,
-                "y": self.spawn.y // GameSettings.TILE_SIZE,
-            }
-        }
+        player_list: list[dict] = []
+        for from_map, pos in self._spawns:
+            player_list.append({"from": from_map, 
+                                "pos": {"x": pos.x // GameSettings.TILE_SIZE, 
+                                        "y": pos.y // GameSettings.TILE_SIZE}})
+        return {"path": self.path_name,
+                "teleport": [t.to_dict() for t in self.teleporters],
+                "player": player_list}

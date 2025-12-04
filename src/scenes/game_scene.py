@@ -9,6 +9,7 @@ from src.interface.components import Button
 from src.core.services import scene_manager
 from src.scenes.setting_scene import SettingsOverlay
 from src.scenes.backpack_overlay import BackpackOverlay
+from src.scenes.shop_overlay import ShopOverlay
 from src.scenes.battle_overlay import BattleOverlay
 from src.scenes.bush_overlay import BushOverlay
 from typing import override
@@ -40,16 +41,19 @@ class GameScene(Scene):
         self.settings_visible = False
         self.settings_overlay = SettingsOverlay()
         
+        #Shop overlay
+        self.shop_overlay: ShopOverlay | None = None
+
+        #Battle overlay
+        self.battle_overlay: BattleOverlay | None = None
+        self.current_battle_trainer = None  # keep track of who you're fighting
+
         # In-game:
         self.settings_overlay.on_close = lambda: self._toggle_settings()          # X → close overlay
         self.settings_overlay.on_back  = lambda: scene_manager.change_scene("menu")   # Back → main menu
         self.settings_overlay.on_save  = lambda: self._save_game()
         self.settings_overlay.on_load  = lambda: self._load_game()
         self.settings_overlay.message_text = "Press back to go to main menu"
-
-        #Battle overlay
-        self.battle_overlay: BattleOverlay | None = None
-        self.current_battle_trainer = None  # keep track of who you're fighting
 
         #Setting button
         self.setting_button = Button("UI/button_setting.png", "UI/button_setting_hover.png",
@@ -91,7 +95,10 @@ class GameScene(Scene):
         if self.backpack_visible:
             #Make sure only one overlay is open at a time
             self.settings_visible = False
-
+    
+    #Shop Overlay Close
+    def _close_shop(self):
+        self.shop_overlay = None
 
     #Trainer battle helper functions
     def _start_battle(self, trainer):
@@ -167,13 +174,16 @@ class GameScene(Scene):
 
     @override
     def update(self, dt: float):
-        #If in battle, only update battle overlay
+        #Battle and shop overlay
         if self.battle_overlay is not None:
             self.battle_overlay.update(dt)
             return
-
-        #Scene switching (teleport)
-        self.game_manager.try_switch_map()
+        if self.shop_overlay is not None:
+            if input_manager.key_pressed(pg.K_ESCAPE):
+                self._close_shop()
+                return
+            self.shop_overlay.update(dt)
+            return
 
         #ESC toggles overlay
         if input_manager.key_pressed(pg.K_ESCAPE):
@@ -197,25 +207,29 @@ class GameScene(Scene):
         self.setting_button.update(dt)
         self.backpack_button.update(dt)
 
-        #Player & enemies
+        #Player, Enemies & NPCs
         if self.game_manager.player:
             self.game_manager.player.update(dt)
         for enemy in self.game_manager.current_enemy_trainers:
             enemy.update(dt)
+        for npc in self.game_manager.current_npcs:
+            npc.update(dt)
 
         #Bag
         self.game_manager.bag.update(dt)
 
-        #Online manager
-        if self.game_manager.player is not None and self.online_manager is not None:
-            _ = self.online_manager.update(self.game_manager.player.position.x,
-                                           self.game_manager.player.position.y,
-                                           self.game_manager.current_map.path_name)
+        #Shop
+        for npc in self.game_manager.current_npcs:
+            if npc.npc_name == "shopkeeper" and npc.detected and input_manager.key_pressed(pg.K_RETURN):
+                if self.shop_overlay is None:
+                    self.shop_overlay = ShopOverlay(self.game_manager)
+                    self.shop_overlay.on_close = self._close_shop
+                break
         
         #Enemy trainer battle detection & trigger
         active_trainer = None
         for enemy in self.game_manager.current_enemy_trainers:
-            if getattr(enemy, "detected", False) and not getattr(enemy, "defeated", False):
+            if enemy.detected and not enemy.defeated:
                 active_trainer = enemy
                 break
         if input_manager.key_pressed(pg.K_RETURN):
@@ -223,19 +237,26 @@ class GameScene(Scene):
                 self._start_battle(active_trainer)
             elif self._player_in_bush():
                 self._start_bush_battle()
+        
+        #Online manager
+        if self.game_manager.player is not None and self.online_manager is not None:
+            _ = self.online_manager.update(self.game_manager.player.position.x,
+                                           self.game_manager.player.position.y,
+                                           self.game_manager.current_map.path_name)
             
     @override
     def draw(self, screen: pg.Surface):
-        if self.game_manager.player:
-            camera = self.game_manager.player.camera
-            self.game_manager.current_map.draw(screen, camera)
-            self.game_manager.player.draw(screen, camera)
-        else:
-            camera = PositionCamera(0, 0)
-            self.game_manager.current_map.draw(screen, camera)
+        #Draw map
+        player = self.game_manager.player
+        self.game_manager.current_map.draw(screen, player.camera)
 
+        #Draw entities
+        if player:
+            player.draw(screen, player.camera)
         for enemy in self.game_manager.current_enemy_trainers:
-            enemy.draw(screen, camera)
+            enemy.draw(screen, player.camera)
+        for npc in self.game_manager.current_npcs:
+            npc.draw(screen, player.camera)
 
         # UI
         self.game_manager.bag.draw(screen)
@@ -251,6 +272,8 @@ class GameScene(Scene):
         #Battle overlay ALWAYS on top if present
         if self.battle_overlay is not None:
             self.battle_overlay.draw(screen)
+        if self.shop_overlay is not None:
+            self.shop_overlay.draw(screen)
 
         # Online markers
         if self.online_manager and self.game_manager.player:

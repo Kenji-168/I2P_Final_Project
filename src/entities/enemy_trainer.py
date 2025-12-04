@@ -7,7 +7,6 @@ from typing import override
 from .entity import Entity
 from src.sprites import Sprite, Animation
 from src.core import GameManager
-from src.core.services import input_manager, scene_manager
 from src.utils import GameSettings, Direction, Position, PositionCamera
 
 
@@ -16,7 +15,7 @@ class EnemyTrainerClassification(Enum):
 
 @dataclass
 class IdleMovement:
-    def update(self, enemy: "EnemyTrainer", dt: float) -> None:
+    def update(self, enemy: EnemyTrainer, dt: float) -> None:
         return
 
 class EnemyTrainer(Entity):
@@ -139,10 +138,10 @@ class EnemyTrainer(Entity):
         if los_rect is None:
             self.detected = False
             return
-        tile = GameSettings.TILE_SIZE
         
-        if hasattr(player, "rect"):
-            player_rect = player.rect
+        tile = GameSettings.TILE_SIZE
+        if hasattr(player, "animation"):
+            player_rect = player.animation.rect
         else:
             px = int(player.position.x)
             py = int(player.position.y)
@@ -151,7 +150,7 @@ class EnemyTrainer(Entity):
 
     @classmethod
     @override
-    def from_dict(cls, data: dict, game_manager: GameManager) -> "EnemyTrainer":
+    def from_dict(cls, data: dict, game_manager: GameManager) -> EnemyTrainer:
         classification = EnemyTrainerClassification(data.get("classification", "stationary"))
         max_tiles = data.get("max_tiles")
 

@@ -9,12 +9,14 @@ if TYPE_CHECKING:
     from src.maps.map import Map
     from src.entities.player import Player
     from src.entities.enemy_trainer import EnemyTrainer
+    from src.entities.npc_character import NPCCharacter
     from src.data.bag import Bag
 
 class GameManager:
     # Entities
     player: Player | None
     enemy_trainers: dict[str, list[EnemyTrainer]]
+    npc_characters: dict[str, list[NPCCharacter]]
     bag: "Bag"
     
     #Wild monsters
@@ -24,13 +26,10 @@ class GameManager:
     current_map_key: str
     maps: dict[str, Map]
     
-    # Changing Scene properties
-    should_change_scene: bool
-    next_map: str
-    
     def __init__(self, maps: dict[str, Map], start_map: str, 
                  player: Player | None,
-                 enemy_trainers: dict[str, list[EnemyTrainer]], 
+                 enemy_trainers: dict[str, list[EnemyTrainer]],
+                 npc_characters: dict[str, list[NPCCharacter]], 
                  bag: Bag | None = None,
                  wild_monsters: list[dict] | None = None):
                      
@@ -40,12 +39,9 @@ class GameManager:
         self.current_map_key = start_map
         self.player = player
         self.enemy_trainers = enemy_trainers
+        self.npc_characters = npc_characters
         self.bag = bag if bag is not None else Bag([], [])
         self.wild_monsters = wild_monsters or []
-        
-        # Check If you should change scene
-        self.should_change_scene = False
-        self.next_map = ""
         
     @property
     def current_map(self) -> Map:
@@ -54,27 +50,23 @@ class GameManager:
     @property
     def current_enemy_trainers(self) -> list[EnemyTrainer]:
         return self.enemy_trainers[self.current_map_key]
+    
+    @property
+    def current_npcs(self) -> list[NPCCharacter]:
+        return self.npc_characters[self.current_map_key]
         
     @property
     def current_teleporter(self) -> list[Teleport]:
         return self.maps[self.current_map_key].teleporters
     
-    def switch_map(self, target: str) -> None:
-        if target not in self.maps:
-            Logger.warning(f"Map '{target}' not loaded; cannot switch.")
-            return
-        
-        self.next_map = target
-        self.should_change_scene = True
+    def switch_map(self, dest_map: str) -> None:
+        prev_map = self.current_map_key
+        self.current_map_key = dest_map
+        new_map = self.current_map
+        spawn_pos = new_map.get_spawn_for(prev_map)
+        if self.player is not None:
+            self.player.position = spawn_pos.copy()
             
-    def try_switch_map(self) -> None:
-        if self.should_change_scene:
-            self.current_map_key = self.next_map
-            self.next_map = ""
-            self.should_change_scene = False
-            if self.player:
-                self.player.position = self.maps[self.current_map_key].spawn.copy()
-    
     def get_random_wild_monster(self) -> dict | None:
         if not self.wild_monsters:
             return None
@@ -88,11 +80,12 @@ class GameManager:
     def check_collision(self, rect: pg.Rect) -> bool:
         if self.maps[self.current_map_key].check_collision(rect):
             return True
-        
         for entity in self.enemy_trainers[self.current_map_key]:
             if rect.colliderect(entity.animation.rect):
                 return True
-        
+        for entity in self.npc_characters[self.current_map_key]:
+            if rect.colliderect(entity.animation.rect):
+                return True
         return False
         
     def save(self, path: str) -> None:
@@ -118,6 +111,7 @@ class GameManager:
         for key, m in self.maps.items():
             block = m.to_dict()
             block["enemy_trainers"] = [t.to_dict() for t in self.enemy_trainers.get(key, [])]
+            block["npc_characters"] = [n.to_dict() for n in self.npc_characters.get(key, [])]
             map_blocks.append(block)
         return {
             "map": map_blocks,
@@ -132,28 +126,25 @@ class GameManager:
         from src.maps.map import Map
         from src.entities.player import Player
         from src.entities.enemy_trainer import EnemyTrainer
+        from src.entities.npc_character import NPCCharacter
         from src.data.bag import Bag
         
         Logger.info("Loading maps")
         maps_data = data["map"]
         maps: dict[str, Map] = {}
-        player_spawns: dict[str, Position] = {}
         trainers: dict[str, list[EnemyTrainer]] = {}
+        npcs: dict[str, list[NPCCharacter]] = {}
 
         for entry in maps_data:
             path = entry["path"]
             maps[path] = Map.from_dict(entry)
-            sp = entry.get("player")
-            if sp:
-                player_spawns[path] = Position(
-                    sp["x"] * GameSettings.TILE_SIZE,
-                    sp["y"] * GameSettings.TILE_SIZE
-                )
+
         current_map = data["current_map"]
         gm = cls(
             maps, current_map,
             None, # Player
             trainers,
+            npcs,
             bag=None,
             wild_monsters=data.get("wild_monsters", []) or []
         )
@@ -163,6 +154,11 @@ class GameManager:
         for m in data["map"]:
             raw_data = m["enemy_trainers"]
             gm.enemy_trainers[m["path"]] = [EnemyTrainer.from_dict(t, gm) for t in raw_data]
+        
+        Logger.info("Loading NPC characters")
+        for m in data["map"]:
+            raw_data = m.get("npc_characters", []) or []
+            gm.npc_characters[m["path"]] = [NPCCharacter.from_dict(n, gm) for n in raw_data] 
         
         Logger.info("Loading Player")
         if data.get("player"):
