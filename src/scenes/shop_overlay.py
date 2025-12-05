@@ -31,13 +31,13 @@ class ShopOverlay(OverlayBase):
         self.button_sell = Button(normal_img, hover_img, px, py,
                                    btn_w, btn_h, lambda: self._handle_sell())
         
-        #Trade button
+        #Gacha button
         self.button_trade = Button(normal_img, hover_img, px, py + gap,
-                                   btn_w, btn_h, lambda: self._handle_trade())
+                                   btn_w, btn_h, lambda: self._handle_gacha())
         
         self.title_text = "SHOP"
         self._buttons_with_labels = [(self.button_buy,  "BUY"), (self.button_sell,   "SELL"),
-                                     (self.button_trade, "TRADE")]
+                                     (self.button_trade, "GACHA")]
 
     def _handle_buy(self) -> None:
         pass
@@ -45,7 +45,7 @@ class ShopOverlay(OverlayBase):
     def _handle_sell(self) -> None:
         pass
 
-    def _handle_trade(self) -> None:
+    def _handle_gacha(self) -> None:
         pass
 
     @override

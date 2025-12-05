@@ -22,10 +22,38 @@ class Entity:
         self.direction = Direction.DOWN
         self.animation.update_pos(self.position)
         self.game_manager = game_manager
+        self.moving: bool = False
+
+        self._apply_direction_to_animation()
+    
+    def _apply_direction_to_animation(self) -> None:
+        if self.direction == Direction.DOWN:
+            row = "down"
+        elif self.direction == Direction.UP:
+            row = "up"
+        elif self.direction == Direction.LEFT:
+            row = "left"
+        elif self.direction == Direction.RIGHT:
+            row = "right"
+        else:
+            row = "down"
+        self.animation.switch(row)
+    
+    def set_direction(self, direction: Direction) -> None:
+        if direction is self.direction:
+            return
+        self.direction = direction
+        self._apply_direction_to_animation()
 
     def update(self, dt: float) -> None:
         self.animation.update_pos(self.position)
-        self.animation.update(dt)
+
+        #Only animate when moving
+        if self.moving:
+            self.animation.update(dt)
+        else:
+            #Idle pose using first frame
+            self.animation.accumulator = 0.0
         
     def draw(self, screen: pg.Surface, camera: PositionCamera) -> None:
         self.animation.draw(screen, camera)

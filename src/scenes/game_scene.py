@@ -12,6 +12,10 @@ from src.scenes.backpack_overlay import BackpackOverlay
 from src.scenes.shop_overlay import ShopOverlay
 from src.scenes.battle_overlay import BattleOverlay
 from src.scenes.bush_overlay import BushOverlay
+from src.interface.minimap import Minimap
+from src.scenes.minimap_overlay import MinimapOverlay
+from src.interface.autonav import AutoNav 
+from src.scenes.autonav_overlay import AutoNavOverlay
 from typing import override
 
 class GameScene(Scene):
@@ -28,6 +32,10 @@ class GameScene(Scene):
             exit(1)
         self.game_manager = manager
 
+        #AutoNav system
+        self.autonav = AutoNav(self.game_manager)
+        self.autonav_overlay: AutoNavOverlay | None = None
+
         # Button sizes & positions
         Size = 50
         px, py = GameSettings.SCREEN_WIDTH, 50
@@ -43,6 +51,13 @@ class GameScene(Scene):
         
         #Shop overlay
         self.shop_overlay: ShopOverlay | None = None
+
+        #Minimap HUD + overlay
+        mini_w, mini_h = 180, 120
+        mini_x = 20
+        mini_y = 20
+        self.minimap = Minimap(self.game_manager, mini_x, mini_y, mini_w, mini_h)
+        self.minimap_overlay: MinimapOverlay | None = None
 
         #Battle overlay
         self.battle_overlay: BattleOverlay | None = None
@@ -61,6 +76,9 @@ class GameScene(Scene):
         #Backpack button
         self.backpack_button = Button("UI/button_backpack.png", "UI/button_backpack_hover.png",
                                       px - 3 * Size - 10, py, Size, Size, lambda: self._toggle_backpack())
+        #AutoNav button
+        self.autonav_button = Button("UI/button_location.png", "UI/button_location_hover.png",
+                                     px - 4 * Size - 20, py, Size, Size, lambda: self._toggle_autonav())
 
         #Online Manager
         if GameSettings.IS_ONLINE:
@@ -99,6 +117,23 @@ class GameScene(Scene):
     #Shop Overlay Close
     def _close_shop(self):
         self.shop_overlay = None
+
+    #Minimap Overlay close
+    def _close_minimap(self):
+        self.minimap_overlay = None
+    
+    #Autonav helpers
+    def _handle_minimap_pick(self, tx: int, ty: int) -> None:
+        self.autonav.set_target_tile(tx, ty)
+        self._close_minimap()
+
+    def _toggle_autonav(self):
+        if self.autonav_overlay is None:
+            self.autonav_overlay = AutoNavOverlay(self.game_manager, self.autonav)
+            self.autonav_overlay.on_close = self._close_autonav
+
+    def _close_autonav(self):
+        self.autonav_overlay = None
 
     #Trainer battle helper functions
     def _start_battle(self, trainer):
@@ -174,7 +209,7 @@ class GameScene(Scene):
 
     @override
     def update(self, dt: float):
-        #Battle and shop overlay
+        #Battle, shop, minimap, autonav overlays
         if self.battle_overlay is not None:
             self.battle_overlay.update(dt)
             return
@@ -184,8 +219,20 @@ class GameScene(Scene):
                 return
             self.shop_overlay.update(dt)
             return
+        if self.minimap_overlay is not None:
+            if input_manager.key_pressed(pg.K_ESCAPE):
+                self._close_minimap()
+                return
+            self.minimap_overlay.update(dt)
+            return
+        if self.autonav_overlay is not None:
+            if input_manager.key_pressed(pg.K_ESCAPE):
+                self._close_autonav()
+                return
+            self.autonav_overlay.update(dt)
+            return
 
-        #ESC toggles overlay
+        #Settings / Backpack overlays toggles
         if input_manager.key_pressed(pg.K_ESCAPE):
             if self.settings_visible:
                 self._toggle_settings()
@@ -193,19 +240,31 @@ class GameScene(Scene):
                 self._toggle_backpack()
             else:
                 self._toggle_settings()
-        
-        #Other overlays
         if self.settings_visible:
             self.settings_overlay.update(dt)
             return
-        
         if self.backpack_visible:
             self.backpack_overlay.update(dt)
             return
-
+        
         #UI buttons
         self.setting_button.update(dt)
         self.backpack_button.update(dt)
+        self.autonav_button.update(dt)
+
+        # Minimap HUD
+        self.minimap.update(dt)
+
+        # Click on minimap to open overlay
+        mouse_buttons = pg.mouse.get_pressed()
+        if mouse_buttons[0]:  # left click
+            mx, my = pg.mouse.get_pos()
+            if self.minimap.rect.collidepoint(mx, my):
+                if self.minimap_overlay is None:
+                    self.minimap_overlay = MinimapOverlay(self.game_manager)
+                    self.minimap_overlay.on_close = self._close_minimap
+                    self.minimap_overlay.on_select_tile = self._handle_minimap_pick
+        self.autonav.update(dt)
 
         #Player, Enemies & NPCs
         if self.game_manager.player:
@@ -258,24 +317,36 @@ class GameScene(Scene):
         for npc in self.game_manager.current_npcs:
             npc.draw(screen, player.camera)
 
-        # UI
+        #UI
         self.game_manager.bag.draw(screen)
+
+        #Buttons
         self.setting_button.draw(screen)
         self.backpack_button.draw(screen)
+        self.autonav_button.draw(screen)
 
-        # Overlays (Settings/ Backpack)
+        #Minimap and AutoNav
+        if self.game_manager.player is not None:
+            self.minimap.draw(screen)
+        self.autonav.draw(screen)
+            
+        #Overlays (Settings/ Backpack)
         if self.settings_visible:
             self.settings_overlay.draw(screen)
         elif self.backpack_visible:
             self.backpack_overlay.draw(screen)
         
-        #Battle overlay ALWAYS on top if present
+        #battle / shop / minimap / autonav overlay ALWAYS on top if present
         if self.battle_overlay is not None:
             self.battle_overlay.draw(screen)
         if self.shop_overlay is not None:
             self.shop_overlay.draw(screen)
+        if self.minimap_overlay is not None:
+            self.minimap_overlay.draw(screen)
+        if self.autonav_overlay is not None:
+            self.autonav_overlay.draw(screen)
 
-        # Online markers
+        #Online markers
         if self.online_manager and self.game_manager.player:
             list_online = self.online_manager.get_list_players()
             for player in list_online:

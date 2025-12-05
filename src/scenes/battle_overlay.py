@@ -4,7 +4,7 @@ from src.scenes.overlay_base import OverlayBase
 from src.sprites import BackgroundSprite
 from src.interface.components import Button
 from src.utils import GameSettings
-from src.core.services import input_manager
+from src.core.services import input_manager, sound_manager
 from typing import override, TYPE_CHECKING  
 if TYPE_CHECKING:
     from src.data.bag import Bag
@@ -426,3 +426,8 @@ class BattleOverlay(OverlayBase):
         #Post-battle popup
         if self.post_battle_visible:
             self._post_battle_popup(screen)
+
+    @override
+    def enter(self) -> None:
+        sound_manager.play_bgm("RBY 107 Battle! (Trainer).ogg")
+        pass

@@ -2,7 +2,7 @@ from __future__ import annotations
 import pygame as pg
 from .entity import Entity
 from src.core.services import input_manager
-from src.utils import Position, PositionCamera, GameSettings, Logger
+from src.utils import Position, PositionCamera, GameSettings, Logger, Direction
 from src.core import GameManager
 import math
 from typing import override
@@ -34,22 +34,43 @@ class Player(Entity):
 
         length = math.hypot(dis.x, dis.y)
         if length > 0:
+            #Decide facing based on dominant axis BEFORE normalising
+            if abs(dis.x) >= abs(dis.y):
+                #Horizontal dominates
+                if dis.x > 0:
+                    self.set_direction(Direction.RIGHT)
+                elif dis.x < 0:
+                    self.set_direction(Direction.LEFT)
+            else:
+                #Vertical dominates
+                if dis.y > 0:
+                    self.set_direction(Direction.DOWN)
+                elif dis.y < 0:
+                    self.set_direction(Direction.UP)
+            #Normalize & scale to speed
             dis.x = (dis.x / length) * self.speed * dt
             dis.y = (dis.y / length) * self.speed * dt
 
-        # Check X collision
+            self.moving = True #Player moving
+        else:
+            #Player idle
+            dis.x = 0.0
+            dis.y = 0.0
+            self.moving = False
+
+        #Check X collision
         self.position.x += dis.x
         hitbox = pg.Rect(self.position.x, self.position.y, GameSettings.TILE_SIZE, GameSettings.TILE_SIZE)
         if self.game_manager.check_collision(hitbox):
             self.position.x = self._snap_to_grid(self.position.x)
         
-        # Check Y collision
+        #Check Y collision
         self.position.y += dis.y
         hitbox = pg.Rect(self.position.x, self.position.y, GameSettings.TILE_SIZE, GameSettings.TILE_SIZE)
         if self.game_manager.check_collision(hitbox):
             self.position.y = self._snap_to_grid(self.position.y)        
 
-        # Check teleportation
+        #Check teleportation
         tp = self.game_manager.current_map.check_teleport(self.position)
         if tp:
             dest = tp.destination

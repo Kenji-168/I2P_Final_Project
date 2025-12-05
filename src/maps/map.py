@@ -35,6 +35,11 @@ class Map:
         self._bush_map = self._create_bush_map()
 
     @property
+    def surface(self) -> pg.Surface:
+        """Full pre-baked map surface."""
+        return self._surface
+
+    @property
     def bush_rects(self) -> list[pg.Rect]:
         return self._bush_map
 
