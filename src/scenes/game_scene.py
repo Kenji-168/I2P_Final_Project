@@ -61,11 +61,11 @@ class GameScene(Scene):
 
         #Battle overlay
         self.battle_overlay: BattleOverlay | None = None
-        self.current_battle_trainer = None  # keep track of who you're fighting
+        self.current_battle_trainer = None  #Keeps track of who you're fighting
 
-        # In-game:
-        self.settings_overlay.on_close = lambda: self._toggle_settings()          # X → close overlay
-        self.settings_overlay.on_back  = lambda: scene_manager.change_scene("menu")   # Back → main menu
+        #In-game:
+        self.settings_overlay.on_close = lambda: self._toggle_settings()
+        self.settings_overlay.on_back  = lambda: scene_manager.change_scene("menu")
         self.settings_overlay.on_save  = lambda: self._save_game()
         self.settings_overlay.on_load  = lambda: self._load_game()
         self.settings_overlay.message_text = "Press back to go to main menu"
@@ -117,6 +117,7 @@ class GameScene(Scene):
     #Shop Overlay Close
     def _close_shop(self):
         self.shop_overlay = None
+        sound_manager.play_bgm("RBY 103 Pallet Town.ogg")
 
     #Minimap Overlay close
     def _close_minimap(self):
@@ -148,6 +149,9 @@ class GameScene(Scene):
         self.battle_overlay = BattleOverlay(enemy_team, player_team, bag)
         self.battle_overlay.on_finish = self._end_battle
 
+        #Play trainer battle music
+        sound_manager.play_bgm("RBY 107 Battle! (Trainer).ogg")
+
     def _end_battle(self):
         if self.battle_overlay is None:
             return
@@ -160,6 +164,9 @@ class GameScene(Scene):
         # Clear current battle state
         self.battle_overlay = None
         self.current_battle_trainer = None
+
+        #Play overworld music
+        sound_manager.play_bgm("RBY 103 Pallet Town.ogg")
 
     def _give_reward_coins(self, amount: int) -> None:
         if amount <= 0:
@@ -180,6 +187,9 @@ class GameScene(Scene):
         bag = self.game_manager.bag
         bag_dict = bag.to_dict()
         player_team = bag_dict.get("monsters", []) or []
+
+        #Play bush battle music
+        sound_manager.play_bgm("RBY 110 Battle! (Wild Pokemon).ogg")
 
         #Create bush overlay
         self.current_battle_trainer = None
@@ -283,6 +293,7 @@ class GameScene(Scene):
                 if self.shop_overlay is None:
                     self.shop_overlay = ShopOverlay(self.game_manager)
                     self.shop_overlay.on_close = self._close_shop
+                    sound_manager.play_bgm("RBY 113 Pokemon Center.ogg")
                 break
         
         #Enemy trainer battle detection & trigger

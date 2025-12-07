@@ -3,7 +3,7 @@ import pygame as pg
 from src.scenes.battle_overlay import BattleOverlay
 from src.interface.components import Button
 from src.utils import GameSettings
-from src.core.services import input_manager
+from src.core.services import sound_manager
 from typing import TYPE_CHECKING, override
 if TYPE_CHECKING:
     from src.data.bag import Bag
@@ -67,6 +67,7 @@ class BushOverlay(BattleOverlay):
             return
 
         #Capture wild monster
+        sound_manager.play_bgm("RBY 119 Captured a Pokemon!.ogg")
         pokeball_item["count"] -= 1
         mon = dict(self.captured_monster)
         max_hp = mon.get("max_hp", mon.get("hp", 0))

@@ -170,7 +170,7 @@ class BackpackOverlay(OverlayBase):
                 if sprite is not None:
                     img_rect = sprite.get_rect()
                     img_rect.left = inner.left + 8
-                    img_rect.centery = inner.centery
+                    img_rect.centery = inner.centery - 2
                     screen.blit(sprite, img_rect)
                     text_x = img_rect.right + 8
                 else:
@@ -223,8 +223,8 @@ class BackpackOverlay(OverlayBase):
 
         item_card_y      = items_title_y + title_items.get_height() + 8
         item_card_width  = self.banner_rect.right - right_x - 40
-        item_card_height = 56
-        item_gap         = 8
+        item_card_height = 50
+        item_gap         = 6
 
         if items:
             for it in items:

@@ -62,11 +62,8 @@ class SettingScene(OverlayBase):
         #Back button
         px, py = self.banner_rect.centerx, self.banner_rect.centery + 120
         size_back = 80
-        self.button_back = Button(
-            "UI/button_back.png", "UI/button_back_hover.png",
-            px + 160, py, size_back, size_back,
-            lambda: self._handle_back()
-        )
+        self.button_back = Button("UI/button_back.png", "UI/button_back_hover.png", px + 160, py,
+                                  size_back, size_back, lambda: self._handle_back())
 
         #Back callback
         self.on_back = None

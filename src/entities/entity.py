@@ -14,7 +14,7 @@ class Entity:
     
     def __init__(self, x: float, y: float, game_manager: GameManager) -> None:
         self.animation = Animation(
-            "character/ow1.png", ["down", "left", "right", "up"], 4,
+            "character/ow10.png", ["down", "left", "right", "up"], 4,
             (GameSettings.TILE_SIZE, GameSettings.TILE_SIZE)
         )
         

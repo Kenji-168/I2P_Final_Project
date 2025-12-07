@@ -33,6 +33,10 @@ class BattleOverlay(OverlayBase):
         self.post_battle_visible = False
         self.post_message_lines: list[str] = []
         self.bottom_message: str | None = None
+        self.item_panel_rect: pg.Rect | None = None
+        self.item_buttons: list[tuple[Button, str]] = []  # (button, item_name)
+        self.item_close_button: Button | None = None
+        self.item_overlay_visible: bool = False
 
         #Fonts
         self.title_font = pg.font.Font("assets/fonts/Minecraft.ttf", 32)
@@ -64,11 +68,110 @@ class BattleOverlay(OverlayBase):
         self.button_run = Button(normal_img, hover_img, px + 4 * gap, py, 
                                  btn_w, btn_h, lambda: self._handle_run())
 
-        self._buttons_with_labels = [(self.button_fight,  "FIGHT"), (self.button_item,   "ITEM"),
-                                     (self.button_switch, "SWITCH"), (self.button_run,    "RUN")]
+        self._buttons_with_labels = [(self.button_fight, "FIGHT"), (self.button_item, "ITEM"),
+                                     (self.button_switch, "SWITCH"), (self.button_run, "RUN")]
 
 
     #Helper methods/functions
+    def _find_item(self, name: str) -> dict | None:
+        if self.bag is None:
+            return None
+        for item in getattr(self.bag, "_items_data", []):
+            if item.get("name") == name:
+                return item
+        return None
+        
+    def _rebuild_item_overlay(self) -> None:
+        self.item_buttons.clear()
+        # Centered panel
+        panel_w, panel_h = 600, 260
+        self.item_panel_rect = pg.Rect((GameSettings.SCREEN_WIDTH  - panel_w) // 2,
+                                       (GameSettings.SCREEN_HEIGHT - panel_h) // 2,
+                                        panel_w, panel_h)
+        #Close button
+        close_img, close_hover_img = "UI/button_x.png", "UI/button_x_hover.png"
+        self.item_close_button = Button(close_img, close_hover_img, self.item_panel_rect.right - 30,
+                                        self.item_panel_rect.top + 30, 24, 24,
+                                        lambda: self._close_item_overlay())
+        if self.bag is None:
+            return
+
+        #Potion names
+        potion_names = ["HP Potion", "ATK Potion", "DEF Potion", "SPD Potion"]
+
+        normal_img = "UI/raw/UI_Flat_Button01a_4.png"
+        hover_img  = "UI/raw/UI_Flat_Button01a_2.png"
+
+        # Layout: 2x2 grid inside the panel
+        btn_w, btn_h = 220, 70
+        gap_x, gap_y = 40, 25
+        start_x = self.item_panel_rect.left + 50
+        start_y = self.item_panel_rect.top + 80
+
+        row = 0
+        col = 0
+        for pname in potion_names:
+            item = self._find_item(pname)
+            if item is None or item.get("count", 0) <= 0:
+                continue  # don't show potions we don't have
+
+            x = start_x + col * (btn_w + gap_x)
+            y = start_y + row * (btn_h + gap_y)
+
+            btn = Button(
+                normal_img, hover_img,
+                x, y, btn_w, btn_h,
+                lambda n=pname: self._use_potion(n)
+            )
+            self.item_buttons.append((btn, pname))
+
+            col += 1
+            if col >= 2:
+                col = 0
+                row += 1
+
+    def _close_item_overlay(self) -> None:
+        self.item_overlay_visible = False
+    
+    def _use_potion(self, name: str) -> None:
+        """Apply the effect of a potion to the active player monster."""
+        if self.bag is None:
+            return
+        player_mon = self._get_active_player()
+        if player_mon is None:
+            return
+        item = self._find_item(name)
+        if item is None or item.get("count", 0) <= 0:
+            return
+
+        mon_name = player_mon.get("name", "Monster")
+
+        if name == "HP Potion":
+            max_hp = player_mon.get("max_hp", player_mon.get("hp", 0))
+            cur_hp = player_mon.get("hp", 0)
+            if max_hp > 0 and cur_hp < max_hp:
+                heal = max(1, int(max_hp * 0.15))
+                player_mon["hp"] = min(max_hp, cur_hp + heal)
+                self.bottom_message = f"{mon_name}'s HP recovered!"
+        elif name == "ATK Potion":
+            buff = player_mon.get("atk_buff", 1.0)
+            player_mon["atk_buff"] = buff * 1.15
+            self.bottom_message = f"{mon_name}'s Attack rose!"
+        elif name == "DEF Potion":
+            buff = player_mon.get("def_buff", 1.0)
+            player_mon["def_buff"] = buff * 1.15
+            self.bottom_message = f"{mon_name}'s Defense rose!"
+        elif name == "SPD Potion":
+            extra = player_mon.get("extra_turns", 0)
+            player_mon["extra_turns"] = extra + 3
+            self.bottom_message = f"{mon_name} became faster!"
+
+        #Consume one
+        item["count"] = max(0, item.get("count", 0) - 1)
+
+        #Close the overlay after using a potion
+        self.item_overlay_visible = False
+
     def _get_active_enemy(self) -> dict | None:
         if 0 <= self.enemy_team_idx < len(self.enemy_team):
             return self.enemy_team[self.enemy_team_idx]
@@ -124,6 +227,8 @@ class BattleOverlay(OverlayBase):
             self.player_ran = False
             self.post_message_lines.append("You won the battle!")
             self.post_message_lines.append(f"Reward: Coins x{self.reward_coins}")
+            #Play victory music
+            sound_manager.play_bgm("RBY 108 Victory! (Trainer).ogg")
         elif not player_alive and enemy_alive:
             #Player lost
             self.player_won = False
@@ -141,7 +246,13 @@ class BattleOverlay(OverlayBase):
         enemy_mon  = self._get_active_enemy()
         if player_mon is None or enemy_mon is None:
             return
-        dmg = enemy_mon.get("attack", 10)
+        
+        base_dmg = enemy_mon.get("attack", 10)
+        def_buff = player_mon.get("def_buff", 1.0)
+        dmg = int(base_dmg / def_buff)
+        if dmg < 1:
+            dmg = 1
+
         new_hp = max(0, player_mon.get("hp", 0) - dmg)
         player_mon["hp"] = new_hp
         self._switch_if_dead()
@@ -170,7 +281,10 @@ class BattleOverlay(OverlayBase):
             return
         
         #Player hits enemy
-        dmg = player_mon.get("attack", 10)
+        base_atk = player_mon.get("attack", 10)
+        atk_buff = player_mon.get("atk_buff", 1.0)
+        dmg = int(base_atk * atk_buff)
+
         new_hp = max(0, enemy_mon.get("hp", 0) - dmg)
         enemy_mon["hp"] = new_hp
         #Handle faint
@@ -178,7 +292,15 @@ class BattleOverlay(OverlayBase):
         #Battle ends when enemy team all lose
         if self._battle_is_over():
             return
-        #Wait then enemy attacks
+        
+        # SPD potion: extra turns before enemy attacks
+        extra_turns = player_mon.get("extra_turns", 0)
+        if extra_turns > 0:
+            player_mon["extra_turns"] = extra_turns - 1
+            # Enemy does NOT get a turn yet
+            return
+
+        #Enemy counter-attack
         self.in_attack_sequence = True
         self.attack_timer = 0.5
 
@@ -198,33 +320,21 @@ class BattleOverlay(OverlayBase):
     def _handle_item(self) -> None:
         if self.in_attack_sequence or self.post_battle_visible:
             return
+
         self.bottom_message = None
+
         if self.bag is None:
-            return
-        player_mon = self._get_active_player()
-        if player_mon is None:
-            return
-        if player_mon.get("hp", 0) <= 0:
-            return
-        
-        # Find a Potion in the bag
-        potion_item = None
-        for item in self.bag._items_data:
-            if item.get("name") == "Potion" and item.get("count", 0) > 0:
-                potion_item = item
-                break
-        if potion_item is None:
-            self.bottom_message = "You don't have any more potions."
+            self.bottom_message = "You don't have any items."
             return
 
-        heal_amount = 30
-        hp = player_mon.get("hp", 0)
-        max_hp = player_mon.get("max_hp", hp)
-        if hp >= max_hp:
+        self._rebuild_item_overlay()
+        if not self.item_buttons:
+            self.bottom_message = "You don't have any usable potions."
             return
-        new_hp = min(max_hp, hp + heal_amount)
-        player_mon["hp"] = new_hp
-        potion_item["count"] -= 1
+
+        self.item_overlay_visible = True
+
+
 
     #Drawing helpers
     def _get_sprite(self, data:dict, size:tuple[int, int]) -> pg.Surface | None:
@@ -273,7 +383,8 @@ class BattleOverlay(OverlayBase):
             screen.blit(lvl_surf, (lvl_x, lvl_y))
         
         #Sprite icon
-        icon_bottom_y = name_y - 4
+
+        icon_bottom_y = name_y + 12
         if sprite is not None:
             img_rect = sprite.get_rect()
             img_rect.left = inner.left + padding
@@ -309,7 +420,7 @@ class BattleOverlay(OverlayBase):
             sprite = self._get_sprite(enemy_mon, (256, 256))
             if sprite is not None:
                 img_rect = sprite.get_rect()
-                img_rect.bottomright = (GameSettings.SCREEN_WIDTH - 300, self.banner_height//2 + 180)
+                img_rect.bottomright = (GameSettings.SCREEN_WIDTH - 300, self.banner_height//2 + 200)
                 screen.blit(sprite, img_rect)
 
         #Player monster
@@ -318,8 +429,47 @@ class BattleOverlay(OverlayBase):
             sprite = self._get_sprite(player_mon, (256, 256))
             if sprite is not None:
                 img_rect = sprite.get_rect()
-                img_rect.bottomleft = (360, GameSettings.SCREEN_HEIGHT - self.banner_height - 20)
+                img_rect.bottomleft = (360, GameSettings.SCREEN_HEIGHT - self.banner_height - 40)
                 screen.blit(sprite, img_rect)
+
+    def _draw_item_overlay(self, screen: pg.Surface) -> None:
+        # Dim everything
+        dim = pg.Surface(screen.get_size(), pg.SRCALPHA)
+        dim.fill((0, 0, 0, 160))
+        screen.blit(dim, (0, 0))
+
+        panel = self.item_panel_rect
+        inner = panel.inflate(-16, -16)
+
+        # Panel
+        pg.draw.rect(screen, (230, 170, 80), panel, border_radius=16)
+        pg.draw.rect(screen, (255, 240, 190), inner, border_radius=16)
+
+        # Title
+        title = self.title_font.render("Use which potion?", True, (24, 24, 24))
+        tx = inner.centerx - title.get_width() // 2
+        ty = inner.top + 10
+        screen.blit(title, (tx, ty))
+
+        # Buttons + labels
+        for btn, item_name in self.item_buttons:
+            btn.draw(screen)
+            rect = btn.hitbox
+
+            # Label like: "HP Potion x3"
+            item = self._find_item(item_name)
+            count = item.get("count", 0) if item else 0
+            label = f"{item_name} x{count}"
+
+            text_surf = self.text_font.render(label, True, (24, 24, 24))
+            lx = rect.centerx - text_surf.get_width() // 2
+            ly = rect.centery - text_surf.get_height() // 2
+            screen.blit(text_surf, (lx, ly))
+
+        # Close button
+        if self.item_close_button:
+            self.item_close_button.draw(screen)
+
     
     def _post_battle_popup(self, screen: pg.Surface) -> None:
         #Dim background slightly
@@ -351,6 +501,17 @@ class BattleOverlay(OverlayBase):
 
     @override
     def update(self, dt: float) -> None:
+        # If item overlay is open, update only that
+        if self.item_overlay_visible:
+            if self.item_close_button:
+                self.item_close_button.update(dt)
+            for btn, _ in self.item_buttons:
+                btn.update(dt)
+
+            if input_manager.key_pressed(pg.K_ESCAPE):
+                self._close_item_overlay()
+            return
+
         #Attack sequence in progress
         if self.in_attack_sequence:
             self.attack_timer -= dt
@@ -413,21 +574,20 @@ class BattleOverlay(OverlayBase):
         #Active monsters & their cards
         enemy_mon = self._get_active_enemy()
         if enemy_mon is not None:
-            enemy_card_rect = pg.Rect(GameSettings.SCREEN_WIDTH - 360, 40, 320, 90)
+            enemy_card_rect = pg.Rect(GameSettings.SCREEN_WIDTH - 360, 40, 320, 120)
             self._draw_mon_card(screen, enemy_mon, enemy_card_rect)
         player_mon = self._get_active_player()
         if player_mon is not None:
-            player_card_rect = pg.Rect(40, GameSettings.SCREEN_HEIGHT - self.banner_height - 120, 320, 90)
+            player_card_rect = pg.Rect(40, GameSettings.SCREEN_HEIGHT - self.banner_height - 140, 320, 120)
             self._draw_mon_card(screen, player_mon, player_card_rect)
         
         #Battle sprites
         self._draw_battle_sprites(screen)
 
+        #Item selection overlay
+        if self.item_overlay_visible and self.item_panel_rect is not None:
+            self._draw_item_overlay(screen)
+
         #Post-battle popup
         if self.post_battle_visible:
             self._post_battle_popup(screen)
-
-    @override
-    def enter(self) -> None:
-        sound_manager.play_bgm("RBY 107 Battle! (Trainer).ogg")
-        pass
