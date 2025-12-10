@@ -3,7 +3,7 @@ import pygame as pg
 from src.scenes.battle_overlay import BattleOverlay
 from src.interface.components import Button
 from src.utils import GameSettings
-from src.core.services import sound_manager
+from src.core.services import sound_manager, input_manager
 from typing import TYPE_CHECKING, override
 if TYPE_CHECKING:
     from src.data.bag import Bag
@@ -85,6 +85,19 @@ class BushOverlay(BattleOverlay):
 
     @override
     def update(self, dt: float) -> None:
+        self._update_message_timer(dt)
+
+        #Item overlay
+        if self.item_overlay_visible:
+            if self.item_close_button:
+                self.item_close_button.update(dt)
+            for btn, _ in self.item_buttons:
+                btn.update(dt)
+
+            if input_manager.key_pressed(pg.K_ESCAPE):
+                self._close_item_overlay()
+            return
+
         #Attack sequence
         if self.in_attack_sequence:
             self.attack_timer -= dt

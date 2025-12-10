@@ -4,7 +4,7 @@ from src.scenes.scene import Scene
 from src.core import GameManager, OnlineManager
 from src.utils import Logger, PositionCamera, GameSettings, Position
 from src.core.services import sound_manager, input_manager
-from src.sprites import Sprite
+from src.sprites import Animation
 from src.interface.components import Button
 from src.core.services import scene_manager
 from src.scenes.setting_scene import SettingsOverlay
@@ -21,7 +21,7 @@ from typing import override
 class GameScene(Scene):
     game_manager: GameManager
     online_manager: OnlineManager | None
-    sprite_online: Sprite
+    online_sprites: dict[int, Animation]
 
     def __init__(self):
         super().__init__()
@@ -85,7 +85,7 @@ class GameScene(Scene):
             self.online_manager = OnlineManager()
         else:
             self.online_manager = None
-        self.sprite_online = Sprite("ingame_ui/options1.png", (GameSettings.TILE_SIZE, GameSettings.TILE_SIZE))
+        self.online_sprites: dict[int, Animation] = {}
 
     #Save/load helper functions
     def _save_game(self):
@@ -217,6 +217,55 @@ class GameScene(Scene):
         if self.online_manager:
             self.online_manager.exit()
 
+    def _update_online_players_anim(self, dt: float) -> None:
+        if not self.online_manager or not self.game_manager.player:
+            return
+
+        current_map = self.game_manager.current_map.path_name
+        players = self.online_manager.get_list_players()
+
+        # keep only players that are still online on this map
+        ids_on_map = {p["id"] for p in players if p["map"] == current_map}
+        for pid in list(self.online_sprites.keys()):
+            if pid not in ids_on_map:
+                del self.online_sprites[pid]
+
+        # update / create animations
+        for p in players:
+            if p["map"] != current_map:
+                continue
+
+            pid = p["id"]
+            x, y = float(p["x"]), float(p["y"])
+
+            anim = self.online_sprites.get(pid)
+            if anim is None:
+                anim = Animation("character/ow10.png", ["down", "left", "right", "up"],
+                                 4, (GameSettings.TILE_SIZE, GameSettings.TILE_SIZE))
+                self.online_sprites[pid] = anim
+                anim.update_pos(Position(x, y))
+                anim.switch("down")
+
+            #Compute direction & animation from last position
+            last_x = getattr(anim, "_last_x", x)
+            last_y = getattr(anim, "_last_y", y)
+            dx = x - last_x
+            dy = y - last_y
+
+            moving = abs(dx) > 0.01 or abs(dy) > 0.01
+            if moving:
+                #Choose dir by dominant axis
+                if abs(dx) > abs(dy):
+                    anim.switch("right" if dx > 0 else "left")
+                else:
+                    anim.switch("down" if dy > 0 else "up")
+                anim.update(dt)
+            else:
+                anim.accumulator = 0.0
+
+            anim.update_pos(Position(x, y))
+            anim._last_x, anim._last_y = x, y
+
     @override
     def update(self, dt: float):
         #Battle, shop, minimap, autonav overlays
@@ -313,6 +362,7 @@ class GameScene(Scene):
             _ = self.online_manager.update(self.game_manager.player.position.x,
                                            self.game_manager.player.position.y,
                                            self.game_manager.current_map.path_name)
+        self._update_online_players_anim(dt)
             
     @override
     def draw(self, screen: pg.Surface):
@@ -357,12 +407,8 @@ class GameScene(Scene):
         if self.autonav_overlay is not None:
             self.autonav_overlay.draw(screen)
 
-        #Online markers
+        #Online players
         if self.online_manager and self.game_manager.player:
-            list_online = self.online_manager.get_list_players()
-            for player in list_online:
-                if player["map"] == self.game_manager.current_map.path_name:
-                    cam = self.game_manager.player.camera
-                    pos = cam.transform_position_as_position(Position(player["x"], player["y"]))
-                    self.sprite_online.update_pos(pos)
-                    self.sprite_online.draw(screen)
+            cam = self.game_manager.player.camera
+            for anim in self.online_sprites.values():
+                anim.draw(screen, cam)

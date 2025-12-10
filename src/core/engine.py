@@ -27,11 +27,6 @@ class Engine:
         scene_manager.register_scene("menu", MenuScene())
         scene_manager.register_scene("game", GameScene())
         scene_manager.register_scene("settings", SettingScene())
-        '''
-        [TODO HACKATHON 5]
-        Register the setting scene here
-        '''
-
 
         scene_manager.change_scene("menu")
 
