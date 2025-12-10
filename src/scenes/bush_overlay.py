@@ -17,7 +17,7 @@ class BushOverlay(BattleOverlay):
         self.capture_error_visible = False
 
         #Buttons Y/N
-        btn_w, btn_h = 140, 60
+        btn_w, btn_h = 105, 45
         normal_img = "UI/raw/UI_Flat_Button01a_4.png"
         hover_img = "UI/raw/UI_Flat_Button01a_2.png"
         self.button_yes = Button(normal_img, hover_img, 0, 0, btn_w, btn_h, self._handle_capture_yes)
@@ -125,7 +125,7 @@ class BushOverlay(BattleOverlay):
     @override
     def _post_battle_popup(self, screen: pg.Surface) -> None:
         dim = pg.Surface(screen.get_size(), pg.SRCALPHA)
-        dim.fill((0, 0, 0, 160))
+        dim.fill((0, 0, 0, 120))
         screen.blit(dim, (0, 0))
 
         scale = 6.0
@@ -142,12 +142,12 @@ class BushOverlay(BattleOverlay):
             text_surf = self.text_font.render(line, True, (24, 24, 24))
             x = rect.centerx - text_surf.get_width() // 2
             screen.blit(text_surf, (x, y))
-            y += text_surf.get_height() + 10
+            y += text_surf.get_height() + 7
             
         if self.capture_prompt_visible:
             #Buttons layout
-            center_y = rect.bottom - 80
-            button_gap = 120
+            center_y = rect.bottom - 60
+            button_gap = 90
             self.button_yes.hitbox.center = (rect.centerx - button_gap, center_y)
             self.button_no.hitbox.center  = (rect.centerx + button_gap, center_y)
 

@@ -3,8 +3,8 @@ from dataclasses import dataclass
 @dataclass
 class Settings:
     # Screen
-    SCREEN_WIDTH: int = 1280    # Width of the game window
-    SCREEN_HEIGHT: int = 720    # Height of the game window
+    SCREEN_WIDTH: int = 960     # Width of the game window
+    SCREEN_HEIGHT: int = 540    # Height of the game window
     FPS: int = 60               # Frames per second
     TITLE: str = "I2P Final"    # Title of the game window
     DEBUG: bool = True          # Debug mode

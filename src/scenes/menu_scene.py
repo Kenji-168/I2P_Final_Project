@@ -17,23 +17,17 @@ class MenuScene(Scene):
     def __init__(self):
         super().__init__()
         self.background = BackgroundSprite("backgrounds/background1.png")
-        self.title_font = pg.font.Font("assets/fonts/Pokemon Solid.ttf", 150)
+        self.title_font = pg.font.Font("assets/fonts/Pokemon Solid.ttf", 112)
         self.title_text = self.title_font.render("Py Monsters", True, (255, 149, 32))
         self.title_pos = (GameSettings.SCREEN_WIDTH // 2, GameSettings.SCREEN_HEIGHT // 2)
 
         px, py = GameSettings.SCREEN_WIDTH // 2, GameSettings.SCREEN_HEIGHT * 3 // 4
         
-        self.setting_button = Button(
-            "UI/button_setting.png", "UI/button_setting_hover.png",
-            px - 200, py, 100, 100,
-            lambda: scene_manager.change_scene("settings")
-        )
+        self.setting_button = Button("UI/button_setting.png", "UI/button_setting_hover.png",
+                                     px - 150, py, 75, 75, lambda: scene_manager.change_scene("settings"))
 
-        self.play_button = Button(
-            "UI/button_play.png", "UI/button_play_hover.png",
-            px + 50, py, 100, 100,
-            lambda: scene_manager.change_scene("game")
-        )
+        self.play_button = Button("UI/button_play.png", "UI/button_play_hover.png",
+                                  px + 37, py, 75, 75, lambda: scene_manager.change_scene("game"))
 
     @override
     def enter(self) -> None:

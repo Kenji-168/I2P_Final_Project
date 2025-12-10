@@ -11,24 +11,24 @@ class OverlayBase(Scene):
 
         #Banner frame
         self.banner_img = pg.image.load("assets/images/UI/raw/UI_Flat_Frame03a.png").convert_alpha()
-        scale = 8.0
+        scale = 6.0
         w = int(self.banner_img.get_width() * scale)
         h = int(self.banner_img.get_height() * scale)
         self.banner_img = pg.transform.scale(self.banner_img, (w, h))
         self.banner_rect = self.banner_img.get_rect(center=(GameSettings.SCREEN_WIDTH // 2, GameSettings.SCREEN_HEIGHT // 2))
 
         #Fonts
-        self.heading_font = pg.font.Font("assets/fonts/Minecraft.ttf", 42)
-        self.section_font = pg.font.Font("assets/fonts/Minecraft.ttf", 22)
-        self.value_font = pg.font.Font("assets/fonts/Minecraft.ttf", 24)
+        self.heading_font = pg.font.Font("assets/fonts/Minecraft.ttf", 32)
+        self.section_font = pg.font.Font("assets/fonts/Minecraft.ttf", 17)
+        self.value_font = pg.font.Font("assets/fonts/Minecraft.ttf", 18)
         
         #Parent-provided callbacks
         self.on_close = None
 
         #Buttons
-        size_close = 40
-        close_x = self.banner_rect.right - size_close - 16
-        close_y = self.banner_rect.top + 16
+        size_close = 30
+        close_x = self.banner_rect.right - size_close - 12
+        close_y = self.banner_rect.top + 12
         self.button_close = Button("UI/button_x.png", "UI/button_x_hover.png",
                                    close_x, close_y, size_close, size_close,
                                    lambda: self._handle_close())

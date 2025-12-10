@@ -47,11 +47,11 @@ class BattleOverlay(OverlayBase):
         self.item_overlay_visible: bool = False
 
         #Fonts
-        self.title_font = pg.font.Font("assets/fonts/Minecraft.ttf", 32)
-        self.text_font = pg.font.Font("assets/fonts/Minecraft.ttf", 20)
+        self.title_font = pg.font.Font("assets/fonts/Minecraft.ttf", 24)
+        self.text_font = pg.font.Font("assets/fonts/Minecraft.ttf", 15)
 
         #Effect icons
-        icon_size = (24, 24)
+        icon_size = (18, 18)
         icon_paths = {"atk": "assets/images/ingame_ui/options1.png",
                       "def": "assets/images/ingame_ui/options2.png",
                       "spd": "assets/images/ingame_ui/baricon1.png"}
@@ -69,15 +69,15 @@ class BattleOverlay(OverlayBase):
 
         #Bottom banner
         self.banner_img = pg.image.load("assets/images/UI/raw/UI_Flat_Frame03a.png").convert_alpha()
-        self.banner_height = GameSettings.TILE_SIZE * 4
+        self.banner_height = GameSettings.TILE_SIZE * 3
         self.banner_rect = pg.Rect(0, GameSettings.SCREEN_HEIGHT - self.banner_height,
                                    GameSettings.SCREEN_WIDTH, self.banner_height)
         self.message_banner_img = self.banner_img
 
         #Buttons
         px, py = self.banner_rect.left, self.banner_rect.centery
-        btn_w, btn_h = 170, 90
-        gap = btn_w + 50
+        btn_w, btn_h = 128, 68
+        gap = btn_w + 38
         normal_img = "UI/raw/UI_Flat_Button01a_4.png"
         hover_img = "UI/raw/UI_Flat_Button01a_2.png"
 
@@ -194,25 +194,25 @@ class BattleOverlay(OverlayBase):
     def _rebuild_item_overlay(self) -> None:
         self.item_buttons.clear()
 
-        panel_w, panel_h = 600, 260
+        panel_w, panel_h = 450, 195
         self.item_panel_rect = pg.Rect((GameSettings.SCREEN_WIDTH - panel_w) // 2,
                                        (GameSettings.SCREEN_HEIGHT - panel_h) // 2,
                                        panel_w, panel_h)
         close_img, close_hover_img = "UI/button_x.png", "UI/button_x_hover.png"
         self.item_close_button = Button(close_img, close_hover_img,
-                                        self.item_panel_rect.right - 30,
-                                        self.item_panel_rect.top + 30,
-                                        24, 24, self._close_item_overlay)
+                                        self.item_panel_rect.right - 22,
+                                        self.item_panel_rect.top + 22,
+                                        18, 18, self._close_item_overlay)
         if self.bag is None:
             return
 
         potion_names = ["HP Potion", "ATK Potion", "DEF Potion", "SPD Potion"]
         normal_img = "UI/raw/UI_Flat_Button01a_4.png"
         hover_img = "UI/raw/UI_Flat_Button01a_2.png"
-        btn_w, btn_h = 220, 70
-        gap_x, gap_y = 40, 25
-        start_x = self.item_panel_rect.left + 50
-        start_y = self.item_panel_rect.top + 80
+        btn_w, btn_h = 165, 52
+        gap_x, gap_y = 30, 18
+        start_x = self.item_panel_rect.left + 37
+        start_y = self.item_panel_rect.top + 60
 
         row = col = 0
         for pname in potion_names:
@@ -382,17 +382,17 @@ class BattleOverlay(OverlayBase):
         return img
 
     def _draw_mon_card(self, screen: pg.Surface, mon_data: dict, rect: pg.Rect) -> None:
-        pg.draw.rect(screen, (230, 170, 80), rect, border_radius=8)
-        inner = rect.inflate(-4, -4)
-        pg.draw.rect(screen, (255, 230, 170), inner, border_radius=8)
+        pg.draw.rect(screen, (230, 170, 80), rect, border_radius=6)
+        inner = rect.inflate(-3, -3)
+        pg.draw.rect(screen, (255, 230, 170), inner, border_radius=6)
 
         name = mon_data.get("name", "???")
         level = mon_data.get("level")
         hp = mon_data.get("hp")
         max_hp = mon_data.get("max_hp")
-        sprite = self._get_sprite(mon_data, (64, 64))
+        sprite = self._get_sprite(mon_data, (48, 48))
 
-        padding = 8
+        padding = 6
         name_surf = self.text_font.render(name, True, (24, 24, 24))
         name_x = inner.left + padding
         name_y = inner.top + padding
@@ -406,48 +406,48 @@ class BattleOverlay(OverlayBase):
         if sprite is not None:
             img_rect = sprite.get_rect()
             img_rect.left = inner.left + padding
-            img_rect.top = name_y + 12
+            img_rect.top = name_y + 9
             screen.blit(sprite, img_rect)
 
         if hp is not None and max_hp is not None:
             hp_surf = self.text_font.render(f"{hp}/{max_hp}", True, (24, 24, 24))
             hp_x = inner.right - hp_surf.get_width() - padding
-            hp_y = name_y + name_surf.get_height() + 4
+            hp_y = name_y + name_surf.get_height() + 3
             screen.blit(hp_surf, (hp_x, hp_y))
 
             ratio = max(0.0, min(1.0, float(hp) / float(max_hp)))
-            bar_margin_x = 16
-            bar_height = 10
+            bar_margin_x = 12
+            bar_height = 7.5
             bar_x = inner.left + bar_margin_x
             bar_y = inner.bottom - bar_height - 6
             bar_width = inner.width - 2 * bar_margin_x
             bar_rect = pg.Rect(bar_x, bar_y, bar_width, bar_height)
             fill_rect = pg.Rect(bar_x, bar_y, int(bar_width * ratio), bar_height)
-            pg.draw.rect(screen, (60, 40, 40), bar_rect, border_radius=4)
-            pg.draw.rect(screen, (60, 200, 80), fill_rect, border_radius=4)
+            pg.draw.rect(screen, (60, 40, 40), bar_rect, border_radius=3)
+            pg.draw.rect(screen, (60, 200, 80), fill_rect, border_radius=3)
 
     def _draw_battle_sprites(self, screen: pg.Surface) -> None:
         enemy_mon = self._get_active_enemy()
         if enemy_mon is not None:
-            sprite = self._get_sprite(enemy_mon, (256, 256))
+            sprite = self._get_sprite(enemy_mon, (192, 192))
             if sprite is not None:
                 img_rect = sprite.get_rect()
-                img_rect.bottomright = (GameSettings.SCREEN_WIDTH - 300, self.banner_height // 2 + 200)
+                img_rect.bottomright = (GameSettings.SCREEN_WIDTH - 225, self.banner_height // 2 + 150)
                 screen.blit(sprite, img_rect)
         player_mon = self._get_active_player()
         if player_mon is not None:
-            sprite = self._get_sprite(player_mon, (256, 256))
+            sprite = self._get_sprite(player_mon, (192, 192))
             if sprite is not None:
                 img_rect = sprite.get_rect()
-                img_rect.bottomleft = (360, GameSettings.SCREEN_HEIGHT - self.banner_height - 40)
+                img_rect.bottomleft = (270, GameSettings.SCREEN_HEIGHT - self.banner_height - 30)
                 screen.blit(sprite, img_rect)
 
     def _draw_effect_icons(self, screen: pg.Surface, inner_rect: pg.Rect) -> None:
         if not self.active_effects:
             return
-        x = inner_rect.left + 12
-        y = inner_rect.top + 36
-        spacing = 8
+        x = inner_rect.left + 9
+        y = inner_rect.top + 27
+        spacing = 6
         for key in self.active_effects:
             icon = self.effect_icons.get(key)
             if icon is None:
@@ -459,18 +459,18 @@ class BattleOverlay(OverlayBase):
 
     def _draw_item_overlay(self, screen: pg.Surface) -> None:
         dim = pg.Surface(screen.get_size(), pg.SRCALPHA)
-        dim.fill((0, 0, 0, 160))
+        dim.fill((0, 0, 0, 120))
         screen.blit(dim, (0, 0))
 
         panel = self.item_panel_rect
-        inner = panel.inflate(-16, -16)
+        inner = panel.inflate(-12, -12)
 
-        pg.draw.rect(screen, (230, 170, 80), panel, border_radius=16)
-        pg.draw.rect(screen, (255, 240, 190), inner, border_radius=16)
+        pg.draw.rect(screen, (230, 170, 80), panel, border_radius=12)
+        pg.draw.rect(screen, (255, 240, 190), inner, border_radius=12)
 
         title = self.title_font.render("Use which potion?", True, (24, 24, 24))
         tx = inner.centerx - title.get_width() // 2
-        screen.blit(title, (tx, inner.top + 10))
+        screen.blit(title, (tx, inner.top + 7.5))
 
         for btn, item_name in self.item_buttons:
             btn.draw(screen)
@@ -488,10 +488,10 @@ class BattleOverlay(OverlayBase):
 
     def _post_battle_popup(self, screen: pg.Surface) -> None:
         dim = pg.Surface(screen.get_size(), pg.SRCALPHA)
-        dim.fill((0, 0, 0, 160))
+        dim.fill((0, 0, 0, 120))
         screen.blit(dim, (0, 0))
 
-        scale = 6.0
+        scale = 4.5
         banner_big = pg.transform.scale(self.message_banner_img,
                                         (int(self.message_banner_img.get_width() * scale),
                                          int(self.message_banner_img.get_height() * scale)))
@@ -499,17 +499,17 @@ class BattleOverlay(OverlayBase):
         rect.center = (GameSettings.SCREEN_WIDTH // 2, GameSettings.SCREEN_HEIGHT // 2)
         screen.blit(banner_big, rect)
 
-        y = rect.top + 35
+        y = rect.top + 26
         for line in self.post_message_lines:
             text_surf = self.text_font.render(line, True, (24, 24, 24))
             x = rect.centerx - text_surf.get_width() // 2
             screen.blit(text_surf, (x, y))
-            y += text_surf.get_height() + 10
+            y += text_surf.get_height() + 7.5
 
         hint = "Press ENTER to continue"
         hint_surf = self.text_font.render(hint, True, (24, 24, 24))
         hx = rect.centerx - hint_surf.get_width() // 2
-        hy = rect.bottom - hint_surf.get_height() - 20
+        hy = rect.bottom - hint_surf.get_height() - 15
         screen.blit(hint_surf, (hx, hy))
 
     
@@ -551,13 +551,13 @@ class BattleOverlay(OverlayBase):
         self.battle_bg.draw(screen)
 
         pg.draw.rect(screen, (115, 120, 128), self.banner_rect)
-        inner = self.banner_rect.inflate(-20, -20)
+        inner = self.banner_rect.inflate(-15, -15)
         pg.draw.rect(screen, (54, 98, 168), inner)
 
         if self.bottom_message:
             msg_surf = self.text_font.render(self.bottom_message, True, (240, 240, 240))
             msg_x = inner.centerx - msg_surf.get_width() // 2
-            msg_y = inner.top + 8
+            msg_y = inner.top + 6
             screen.blit(msg_surf, (msg_x, msg_y))
 
         self._draw_effect_icons(screen, inner)
@@ -582,12 +582,12 @@ class BattleOverlay(OverlayBase):
 
         enemy_mon = self._get_active_enemy()
         if enemy_mon is not None:
-            enemy_card_rect = pg.Rect(GameSettings.SCREEN_WIDTH - 360, 40, 320, 120)
+            enemy_card_rect = pg.Rect(GameSettings.SCREEN_WIDTH - 270, 30, 240, 90)
             self._draw_mon_card(screen, enemy_mon, enemy_card_rect)
 
         player_mon = self._get_active_player()
         if player_mon is not None:
-            player_card_rect = pg.Rect(40, GameSettings.SCREEN_HEIGHT - self.banner_height - 140, 320, 120)
+            player_card_rect = pg.Rect(30, GameSettings.SCREEN_HEIGHT - self.banner_height - 105, 240, 90)
             self._draw_mon_card(screen, player_mon, player_card_rect)
 
         self._draw_battle_sprites(screen)

@@ -15,8 +15,8 @@ class MinimapOverlay(OverlayBase):
         super().__init__(overlay_mode=True)
         self.game_manager = game_manager
 
-        self.title_font = pg.font.Font("assets/fonts/Minecraft.ttf", 32)
-        self.text_font  = pg.font.Font("assets/fonts/Minecraft.ttf", 18)
+        self.title_font = pg.font.Font("assets/fonts/Minecraft.ttf", 24)
+        self.text_font  = pg.font.Font("assets/fonts/Minecraft.ttf", 14)
         self.title_text = "minimap"
 
         #Callback
@@ -36,8 +36,8 @@ class MinimapOverlay(OverlayBase):
         map_w, map_h = map_surface.get_size()
 
         banner = self.banner_rect
-        padding_x = 40
-        padding_y = 80
+        padding_x = 30
+        padding_y = 60
         avail_w = banner.width  - 2 * padding_x
         avail_h = banner.height - 2 * padding_y
 
@@ -128,8 +128,8 @@ class MinimapOverlay(OverlayBase):
         #Title
         title_surf   = self.title_font.render(self.title_text, True, (24, 24, 24))
         title_shadow = self.title_font.render(self.title_text, True, (240, 240, 240))
-        tx = self.banner_rect.left + 30
-        ty = self.banner_rect.top + 30
+        tx = self.banner_rect.left + 22
+        ty = self.banner_rect.top + 22
         screen.blit(title_shadow, (tx + 3, ty + 3))
         screen.blit(title_surf,   (tx, ty))
 
@@ -153,7 +153,7 @@ class MinimapOverlay(OverlayBase):
             sh = max(1, int(rect.height * scale))
 
             col_surf = pg.Surface((sw, sh), pg.SRCALPHA)
-            col_surf.fill((255, 0, 0, 80))  # red with alpha
+            col_surf.fill((255, 0, 0, 60))  # red with alpha
             screen.blit(col_surf, (sx, sy))
 
         #Enemy trainers and NPCs
@@ -163,7 +163,7 @@ class MinimapOverlay(OverlayBase):
             sw = max(1, int(world_rect.width  * scale))
             sh = max(1, int(world_rect.height * scale))
             surf = pg.Surface((sw, sh), pg.SRCALPHA)
-            surf.fill((200, 0, 0, 120))
+            surf.fill((200, 0, 0, 90))
             screen.blit(surf, (sx, sy))
 
         for trainer in self.game_manager.current_enemy_trainers:
@@ -180,7 +180,7 @@ class MinimapOverlay(OverlayBase):
 
             px = int(world_px * scale) + offset_x
             py = int(world_py * scale) + offset_y
-            pg.draw.rect(screen, (255, 0, 0), pg.Rect(px - 3, py - 3, 6, 6))
+            pg.draw.rect(screen, (255, 0, 0), pg.Rect(px - 2, py - 2, 4, 4))
 
         #Message at bottom if last click was blocked
         if self._last_click_blocked:
@@ -188,6 +188,6 @@ class MinimapOverlay(OverlayBase):
             msg_surf = self.text_font.render(msg, True, (20, 20, 20))
             msg_shadow = self.text_font.render(msg, True, (255, 255, 255))
             mx = self.banner_rect.centerx - msg_surf.get_width() // 2
-            my = self.banner_rect.bottom - msg_surf.get_height() - 40
-            screen.blit(msg_shadow, (mx+3, my+3))
+            my = self.banner_rect.bottom - msg_surf.get_height() - 30
+            screen.blit(msg_shadow, (mx+2, my+2))
             screen.blit(msg_surf, (mx, my))

@@ -18,8 +18,8 @@ class AutoNavOverlay(OverlayBase):
         self.autonav = autonav
 
         # Fonts
-        self.title_font = pg.font.Font("assets/fonts/Minecraft.ttf", 32)
-        self.text_font  = pg.font.Font("assets/fonts/Minecraft.ttf", 18)
+        self.title_font = pg.font.Font("assets/fonts/Minecraft.ttf", 24)
+        self.text_font  = pg.font.Font("assets/fonts/Minecraft.ttf", 14)
         self.title_text = "AUTO-NAVIGATION"
 
         self._teleport_buttons: list[tuple[Button, str, tuple[int, int]]] = []
@@ -44,13 +44,13 @@ class AutoNavOverlay(OverlayBase):
             grouped.setdefault(tp.destination, []).append(tp)
 
         banner = self.banner_rect
-        btn_w, btn_h = 260, 60
-        gap = btn_h + 15
+        btn_w, btn_h = 195, 45
+        gap = btn_h + 11
 
         destinations = list(grouped.items())
         destinations.sort(key=lambda kv: kv[0])
 
-        total_h = len(destinations) * gap - 15
+        total_h = len(destinations) * gap - 11
         start_y = banner.centery - total_h // 2
         px = banner.centerx - btn_w // 2
 
@@ -94,9 +94,9 @@ class AutoNavOverlay(OverlayBase):
         #Title
         title_surf   = self.title_font.render(self.title_text, True, (24, 24, 24))
         title_shadow = self.title_font.render(self.title_text, True, (240, 240, 240))
-        tx = self.banner_rect.left + 30
-        ty = self.banner_rect.top + 30
-        screen.blit(title_shadow, (tx + 3, ty + 3))
+        tx = self.banner_rect.left + 22
+        ty = self.banner_rect.top + 22
+        screen.blit(title_shadow, (tx + 2, ty + 2))
         screen.blit(title_surf,   (tx, ty))
 
         #If no teleports on this map

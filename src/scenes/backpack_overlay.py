@@ -20,23 +20,23 @@ class BackpackOverlay(OverlayBase):
 
         #Smaller font:
         try:
-            self.small_font = load_font("Minecraft.ttf", 16)
+            self.small_font = load_font("Minecraft.ttf", 12)
         except Exception:
-            self.small_font = pg.font.Font(None, 16)
+            self.small_font = pg.font.Font(None, 12)
 
         #Paging setup for monster cards
         self.page_index = 0
         self.monsters_per_page = 6
-        self.page_font = load_font("Minecraft.ttf", 18)
+        self.page_font = load_font("Minecraft.ttf", 14)
 
         #Small page buttons
         prev_img = "UI/raw/UI_Flat_ButtonMinus01a.png"
         next_img = "UI/raw/UI_Flat_ButtonPlus01a.png"
         px = self.banner_rect.centerx
-        size, margin = 20, 80
+        size, margin = 15, 60
 
         py = self.banner_rect.top + margin
-        self.button_prev = Button(prev_img, prev_img, px, py+40, size, 
+        self.button_prev = Button(prev_img, prev_img, px, py+30, size, 
                                   size, lambda: self._prev_page())
         py = self.banner_rect.bottom - margin
         self.button_next = Button(next_img, next_img, px, py, size, 
@@ -102,14 +102,14 @@ class BackpackOverlay(OverlayBase):
         super().draw(screen)
 
         #Basic layout
-        left_x  = self.banner_rect.left + 40
-        right_x = self.banner_rect.centerx + 40
-        top_y   = self.banner_rect.top + 40
+        left_x  = self.banner_rect.left + 30
+        right_x = self.banner_rect.centerx + 30
+        top_y   = self.banner_rect.top + 30
 
         #Heading
         heading_surface = self.heading_font.render("BACKPACK", True, (24, 24, 24))
         heading_shadow  = self.heading_font.render("BACKPACK", True, (240, 240, 240))
-        screen.blit(heading_shadow, (left_x + 3, top_y + 3))
+        screen.blit(heading_shadow, (left_x + 2, top_y + 2))
         screen.blit(heading_surface, (left_x, top_y))
 
         #Bag data as dict
@@ -127,38 +127,38 @@ class BackpackOverlay(OverlayBase):
         max_cards = len(monsters)
 
         #Monster side
-        mons_title_y = top_y + self.heading_font.get_height() + 16
+        mons_title_y = top_y + self.heading_font.get_height() + 12
         title_mon = self.section_font.render("Monsters", True, (24, 24, 24))
         screen.blit(title_mon, (left_x, mons_title_y))
 
-        card_y_start     = mons_title_y + title_mon.get_height() + 8
+        card_y_start     = mons_title_y + title_mon.get_height() + 6
         max_cards        = min(6, len(monsters))
-        base_card_height = 72
-        card_gap         = 8
+        base_card_height = 54
+        card_gap         = 6
 
         if max_cards > 0:
-            available_height = self.banner_rect.bottom - 40 - card_y_start
-            card_height = min(base_card_height, max(48, (available_height - (max_cards - 1) * card_gap) // max_cards))
+            available_height = self.banner_rect.bottom - 30 - card_y_start
+            card_height = min(base_card_height, max(36, (available_height - (max_cards - 1) * card_gap) // max_cards))
         else:
             card_height = base_card_height
 
-        card_width = (self.banner_rect.width // 2) - 60
+        card_width = (self.banner_rect.width // 2) - 45
 
         #Left side: monster cards
         y = card_y_start
         if max_cards > 0:
             for mon in monsters[:max_cards]:
                 card_rect = pg.Rect(left_x, y, card_width, card_height)
-                pg.draw.rect(screen, (230, 170, 80), card_rect, border_radius=8)
-                inner = card_rect.inflate(-4, -4)
-                pg.draw.rect(screen, (255, 220, 140), inner, border_radius=8)
+                pg.draw.rect(screen, (230, 170, 80), card_rect, border_radius=6)
+                inner = card_rect.inflate(-3, -3)
+                pg.draw.rect(screen, (255, 220, 140), inner, border_radius=6)
 
                 if isinstance(mon, dict):
                     name   = mon.get("name", "???")
                     level  = mon.get("level")
                     hp     = mon.get("hp")
                     max_hp = mon.get("max_hp")
-                    sprite = self._get_sprite(mon, (48, 48))
+                    sprite = self._get_sprite(mon, (36, 36))
                 else:
                     name   = getattr(mon, "name", "???")
                     level  = getattr(mon, "level", None)
@@ -169,16 +169,16 @@ class BackpackOverlay(OverlayBase):
                 #Sprite
                 if sprite is not None:
                     img_rect = sprite.get_rect()
-                    img_rect.left = inner.left + 8
-                    img_rect.centery = inner.centery - 2
+                    img_rect.left = inner.left + 6
+                    img_rect.centery = inner.centery - 1
                     screen.blit(sprite, img_rect)
-                    text_x = img_rect.right + 8
+                    text_x = img_rect.right + 6
                 else:
-                    text_x = inner.left + 8
+                    text_x = inner.left + 6
 
                 #Name
                 name_surface = self.section_font.render(name, True, (24, 24, 24))
-                name_y = inner.top + 9
+                name_y = inner.top + 7
                 screen.blit(name_surface, (text_x, name_y))
 
                 #HP bar, Level, HP text
@@ -186,30 +186,30 @@ class BackpackOverlay(OverlayBase):
                     ratio = max(0.0, min(1.0, float(hp) / float(max_hp)))
 
                     #One text row under the name
-                    text_row_y = name_y + 4
+                    text_row_y = name_y + 3
 
                     #Level
                     if level is not None:
                         lvl_surface = self.small_font.render(f"Lv {level}", True, (24, 24, 24))
-                        lvl_x = inner.centerx + 24
+                        lvl_x = inner.centerx + 18
                         screen.blit(lvl_surface, (lvl_x, text_row_y))
 
                     #HP text
                     hp_surface = self.small_font.render(f"{hp}/{max_hp}", True, (24, 24, 24))
-                    hp_x = inner.right - hp_surface.get_width() - 8
+                    hp_x = inner.right - hp_surface.get_width() - 6
                     screen.blit(hp_surface, (hp_x, text_row_y))
 
                     #HP bar
-                    bar_margin_x = 62
+                    bar_margin_x = 46
                     bar_width  = inner.width - 2 * bar_margin_x
-                    bar_height = 10
+                    bar_height = 8
                     bar_x = inner.left + bar_margin_x
-                    bar_y = inner.bottom - bar_height - 6
+                    bar_y = inner.bottom - bar_height - 4
 
                     bar_rect = pg.Rect(bar_x, bar_y, bar_width, bar_height)
-                    pg.draw.rect(screen, (60, 40, 40), bar_rect, border_radius=4)
+                    pg.draw.rect(screen, (60, 40, 40), bar_rect, border_radius=3)
                     fill_rect = pg.Rect(bar_x, bar_y, int(bar_width * ratio), bar_height)
-                    pg.draw.rect(screen, (60, 200, 80), fill_rect, border_radius=4)
+                    pg.draw.rect(screen, (60, 200, 80), fill_rect, border_radius=3)
 
                 y += card_height + card_gap
         else:
@@ -217,26 +217,26 @@ class BackpackOverlay(OverlayBase):
             screen.blit(txt, (left_x, card_y_start))
 
         #Right side: items
-        items_title_y = top_y + self.heading_font.get_height() + 16
+        items_title_y = top_y + self.heading_font.get_height() + 12
         title_items = self.section_font.render("Items", True, (24, 24, 24))
         screen.blit(title_items, (right_x, items_title_y))
 
-        item_card_y      = items_title_y + title_items.get_height() + 8
-        item_card_width  = self.banner_rect.right - right_x - 40
-        item_card_height = 50
-        item_gap         = 6
+        item_card_y      = items_title_y + title_items.get_height() + 6
+        item_card_width  = self.banner_rect.right - right_x - 30
+        item_card_height = 37.5
+        item_gap         = 4
 
         if items:
             for it in items:
                 card_rect = pg.Rect(right_x, item_card_y, item_card_width, item_card_height)
-                pg.draw.rect(screen, (230, 170, 80), card_rect, border_radius=8)
-                inner = card_rect.inflate(-4, -4)
-                pg.draw.rect(screen, (255, 240, 170), inner, border_radius=8)
+                pg.draw.rect(screen, (230, 170, 80), card_rect, border_radius=6)
+                inner = card_rect.inflate(-3, -3)
+                pg.draw.rect(screen, (255, 240, 170), inner, border_radius=6)
 
                 if isinstance(it, dict):
                     name   = it.get("name", "???")
                     count  = it.get("count", 0)
-                    sprite = self._get_sprite(it, (32, 32))
+                    sprite = self._get_sprite(it, (24, 24))
                 else:
                     name   = getattr(it, "name", "???")
                     count  = getattr(it, "count", 0)
@@ -245,12 +245,12 @@ class BackpackOverlay(OverlayBase):
                 #Icon
                 if sprite is not None:
                     img_rect = sprite.get_rect()
-                    img_rect.left = inner.left + 8
+                    img_rect.left = inner.left + 6
                     img_rect.centery = inner.centery
                     screen.blit(sprite, img_rect)
-                    text_x = img_rect.right + 8
+                    text_x = img_rect.right + 6
                 else:
-                    text_x = inner.left + 8
+                    text_x = inner.left + 6
 
                 #Label
                 label_surface = self.section_font.render(f"{name} x{count}", True, (24, 24, 24))
@@ -269,5 +269,5 @@ class BackpackOverlay(OverlayBase):
         page_text = f"Page {self.page_index + 1} / {self._max_page_index() + 1}"
         txt_surf = self.page_font.render(page_text, True, (24, 24, 24))
         tx = screen.get_width() // 2 - int(txt_surf.get_width() / (1.2))
-        ty = self.button_prev.hitbox.top - txt_surf.get_height() - 4
+        ty = self.button_prev.hitbox.top - txt_surf.get_height() - 3
         screen.blit(txt_surf, (tx, ty))

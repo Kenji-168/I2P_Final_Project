@@ -28,8 +28,8 @@ class SettingScene(OverlayBase):
         if not hasattr(GameSettings, "AUDIO_SAVED_VALUE"):
             GameSettings.AUDIO_SAVED_VALUE = self.saved_value_before_mute
 
-        self.slider_width, self.slider_height = 360, 28
-        self.slider_margin = 40
+        self.slider_width, self.slider_height = 270, 21
+        self.slider_margin = 30
 
         #Keyboard input for volume
         self._repeat_active = False
@@ -41,7 +41,7 @@ class SettingScene(OverlayBase):
         self._dragging = False
 
         #Toggle mute
-        toggle_scale = 3.0
+        toggle_scale = 2.25
         raw_on = pg.image.load("assets/images/UI/raw/UI_Flat_ToggleOn01a.png").convert_alpha()
         raw_off = pg.image.load("assets/images/UI/raw/UI_Flat_ToggleOff01a.png").convert_alpha()
 
@@ -60,9 +60,9 @@ class SettingScene(OverlayBase):
         self._toggle_clicked = False
 
         #Back button
-        px, py = self.banner_rect.centerx, self.banner_rect.centery + 120
-        size_back = 80
-        self.button_back = Button("UI/button_back.png", "UI/button_back_hover.png", px + 160, py,
+        px, py = self.banner_rect.centerx, self.banner_rect.centery + 90
+        size_back = 60
+        self.button_back = Button("UI/button_back.png", "UI/button_back_hover.png", px + 120, py,
                                   size_back, size_back, lambda: self._handle_back())
 
         #Back callback
@@ -70,7 +70,7 @@ class SettingScene(OverlayBase):
 
         #Back button message
         self.message_text: str | None = None
-        self.message_left_margin = 16
+        self.message_left_margin = 12
 
         #Main menu setting scene behavior
         if with_background:
@@ -82,8 +82,8 @@ class SettingScene(OverlayBase):
     def _compute_layout(self) -> tuple[int, int, int, int, int]:
         slider_left = self.banner_rect.left + self.slider_margin
         heading_y = self.banner_rect.top + self.slider_margin
-        section_y = heading_y + self.heading_font.get_height() + 16
-        slider_top = section_y + self.section_font.get_height() + 12
+        section_y = heading_y + self.heading_font.get_height() + 12
+        slider_top = section_y + self.section_font.get_height() + 9
         toggle_y = slider_top + self.slider_height + 16
         return slider_left, heading_y, section_y, slider_top, toggle_y
     
@@ -253,31 +253,31 @@ class SettingScene(OverlayBase):
         heading_surface = self.heading_font.render("SETTINGS", True, (24, 24, 24))
         heading_shadow = self.heading_font.render("SETTINGS", True, (240, 240, 240))
         heading_pos = (slider_left, heading_y)
-        screen.blit(heading_shadow, (heading_pos[0] + 3, heading_pos[1] + 3))
+        screen.blit(heading_shadow, (heading_pos[0] + 2, heading_pos[1] + 2))
         screen.blit(heading_surface, heading_pos)
 
         section_surface = self.section_font.render("MASTER VOLUME", True, (24, 24, 24))
         section_shadow = self.section_font.render("MASTER VOLUME", True, (240, 240, 240))
         section_pos = (slider_left, section_y)
-        screen.blit(section_shadow, (section_pos[0] + 2, section_pos[1] + 2))
+        screen.blit(section_shadow, (section_pos[0] + 1, section_pos[1] + 1))
         screen.blit(section_surface, section_pos)
 
         #Slider track
         slider_rect = pg.Rect(slider_left, slider_top, self.slider_width, self.slider_height)
-        pg.draw.rect(screen, (32, 32, 48), slider_rect, border_radius=6)   # outer
-        inner = slider_rect.inflate(-4, -4)
-        pg.draw.rect(screen, (220, 228, 236), inner, border_radius=6)      # inner
+        pg.draw.rect(screen, (32, 32, 48), slider_rect, border_radius=4)   # outer
+        inner = slider_rect.inflate(-3, -3)
+        pg.draw.rect(screen, (220, 228, 236), inner, border_radius=4)      # inner
         #Slider fill
         fill_ratio = (0 if self.max_value == 0 else self.value / float(self.max_value))
         fill_w = max(0, int(inner.width * fill_ratio))
         if fill_w > 0:
             fill_rect = pg.Rect(inner.left, inner.top, fill_w, inner.height)
-            pg.draw.rect(screen, (92, 168, 248), fill_rect, border_radius=6)
+            pg.draw.rect(screen, (92, 168, 248), fill_rect, border_radius=4)
         #Thumb knob
         knob_x = inner.left + fill_w
-        knob_rect = pg.Rect(0, 0, 12, inner.height + 6)
+        knob_rect = pg.Rect(0, 0, 9, inner.height + 4)
         knob_rect.midleft = (knob_x, inner.centery)
-        pg.draw.rect(screen, (40, 40, 60), knob_rect, border_radius=6)
+        pg.draw.rect(screen, (40, 40, 60), knob_rect, border_radius=4)
 
         #Numeric Value
         value_text = self.value_font.render(f"{self.value}", True, (24, 24, 24))
@@ -287,7 +287,7 @@ class SettingScene(OverlayBase):
         mute_label = self.section_font.render(self._mute_status_text, True, (24, 24, 24))
         mute_label_shadow = self.section_font.render(self._mute_status_text, True, (240, 240, 240))
         label_x, label_y = self._mute_label_pos
-        screen.blit(mute_label_shadow, (label_x + 2, label_y + 2))
+        screen.blit(mute_label_shadow, (label_x + 1, label_y + 1))
         screen.blit(mute_label, (label_x, label_y))
         
         toggle_img = self.toggle_on_img if self.is_muted else self.toggle_off_img
@@ -299,7 +299,7 @@ class SettingScene(OverlayBase):
             msg_shadow  = self.section_font.render(self.message_text, True, (240, 240, 240))
             msg_x = self.banner_rect.left + self.slider_margin
             msg_y = self.button_back.hitbox.centery - msg_surface.get_height() // 2
-            screen.blit(msg_shadow,  (msg_x + 2, msg_y + 2))
+            screen.blit(msg_shadow,  (msg_x + 1, msg_y + 1))
             screen.blit(msg_surface, (msg_x, msg_y))
 
         #Back button
@@ -310,9 +310,9 @@ class SettingsOverlay(SettingScene):
         super().__init__(overlay_mode = True, with_background = False)
         
         #Save and load buttons
-        size_btn = 80
-        gap = 16
-        px, py = self.banner_rect.centerx - 250, self.banner_rect.centery
+        size_btn = 60
+        gap = 12
+        px, py = self.banner_rect.centerx - 188, self.banner_rect.centery
         
         self.button_save = Button("UI/button_save.png", "UI/button_save_hover.png",
                                   px - size_btn - gap // 2, py, size_btn, size_btn,

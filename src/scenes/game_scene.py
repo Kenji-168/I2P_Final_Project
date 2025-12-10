@@ -37,8 +37,8 @@ class GameScene(Scene):
         self.autonav_overlay: AutoNavOverlay | None = None
 
         # Button sizes & positions
-        Size = 50
-        px, py = GameSettings.SCREEN_WIDTH, 50
+        Size = 37
+        px, py = GameSettings.SCREEN_WIDTH, 37
 
         #Backpack Overlay
         self.backpack_visible = False
@@ -53,9 +53,9 @@ class GameScene(Scene):
         self.shop_overlay: ShopOverlay | None = None
 
         #Minimap HUD + overlay
-        mini_w, mini_h = 180, 120
-        mini_x = 20
-        mini_y = 20
+        mini_w, mini_h = 135, 90
+        mini_x = 15
+        mini_y = 15
         self.minimap = Minimap(self.game_manager, mini_x, mini_y, mini_w, mini_h)
         self.minimap_overlay: MinimapOverlay | None = None
 

@@ -13,9 +13,9 @@ class ShopOverlay(OverlayBase):
         self.game_manager = game_manager
 
         #Fonts
-        self.title_font = pg.font.Font("assets/fonts/Minecraft.ttf", 32)
-        self.text_font = pg.font.Font("assets/fonts/Minecraft.ttf", 20)
-        self.small_font = pg.font.Font("assets/fonts/Minecraft.ttf", 16)
+        self.title_font = pg.font.Font("assets/fonts/Minecraft.ttf", 24)
+        self.text_font = pg.font.Font("assets/fonts/Minecraft.ttf", 15)
+        self.small_font = pg.font.Font("assets/fonts/Minecraft.ttf", 12)
 
         #Sprite Cache
         self._sprite_cache: dict[tuple[str, tuple[int, int]], pg.Surface] = {}
@@ -39,9 +39,9 @@ class ShopOverlay(OverlayBase):
         self.monster_page_index: int = 0
 
         #Menu buttons layout
-        btn_w, btn_h = 160, 90
+        btn_w, btn_h = 120, 67
         px, py = self.banner_rect.centerx- btn_w//2, self.banner_rect.centery - btn_h//2
-        gap = btn_h + 40
+        gap = btn_h + 30
         normal_img, hover_img = "UI/raw/UI_Flat_Button01a_4.png", "UI/raw/UI_Flat_Button01a_2.png"
         #Buy button
         self.button_buy = Button(normal_img, hover_img, px, py - gap,
@@ -56,38 +56,38 @@ class ShopOverlay(OverlayBase):
         self._buttons_with_labels = [(self.button_buy,  "BUY"), (self.button_sell,   "SELL"),
                                      (self.button_gacha, "GACHA")]
         #Confirm buttons
-        confirm_w, confirm_h = 150, 50
-        confirm_x = self.banner_rect.right - confirm_w - 30
-        confirm_y = self.banner_rect.bottom - confirm_h - 30
+        confirm_w, confirm_h = 112, 37
+        confirm_x = self.banner_rect.right - confirm_w - 22
+        confirm_y = self.banner_rect.bottom - confirm_h - 22
         self.button_confirm_buy = Button(normal_img, hover_img, confirm_x, confirm_y,
                                          confirm_w, confirm_h, lambda: self._confirm_action("buy_items"))
         self.button_confirm_sell = Button(normal_img, hover_img, confirm_x, confirm_y,
                                                 confirm_w, confirm_h, lambda: self._confirm_action(self._current_context()))
         #Sell submenu buttons
-        sub_w, sub_h = 160, 70
+        sub_w, sub_h = 120, 53
         sub_x = self.banner_rect.centerx - sub_w // 2
         sub_y = self.banner_rect.centery - sub_h // 2
         self.button_sell_items_menu = Button(normal_img, hover_img, sub_x, sub_y - sub_h // 2,
                                              sub_w, sub_h, lambda: self._enter_sell_items())
-        self.button_sell_monsters_menu = Button(normal_img, hover_img, sub_x, sub_y + sub_h // 2 + 20,
+        self.button_sell_monsters_menu = Button(normal_img, hover_img, sub_x, sub_y + sub_h // 2 + 15,
                                                 sub_w, sub_h, lambda: self._enter_sell_monsters())
         #Monsters sell paging & checkbox
-        page_btn_size = 24
-        page_y = self.banner_rect.bottom - 50
+        page_btn_size = 18
+        page_y = self.banner_rect.bottom - 37
         page_x_center = self.banner_rect.centerx
         prev_img, next_img = "UI/raw/UI_Flat_ButtonMinus01a.png", "UI/raw/UI_Flat_ButtonPlus01a.png"
-        self.button_monsters_prev = Button(prev_img, prev_img, page_x_center - 80, page_y, page_btn_size,
+        self.button_monsters_prev = Button(prev_img, prev_img, page_x_center - 60, page_y, page_btn_size,
                                            page_btn_size, lambda: self._monster_prev_page())
-        self.button_monsters_next = Button(next_img, next_img, page_x_center + 80, page_y, page_btn_size, 
+        self.button_monsters_next = Button(next_img, next_img, page_x_center + 60, page_y, page_btn_size, 
                                            page_btn_size, lambda: self._monster_next_page())
 
         # Checkbox images
-        scale = 1.6
+        scale = 1.2
         raw_on = pg.image.load("assets/images/UI/raw/UI_Flat_ToggleOn01a.png").convert_alpha()
         raw_off = pg.image.load("assets/images/UI/raw/UI_Flat_ToggleOff01a.png").convert_alpha()
         chk_size = (int(raw_on.get_width() * scale), int(raw_on.get_height() * scale))
-        self.checkbox_on_img = pg.transform.smoothscale(raw_on, chk_size)
-        self.checkbox_off_img = pg.transform.smoothscale(raw_off, chk_size)
+        self.checkbox_on_img = pg.transform.scale(raw_on, chk_size)
+        self.checkbox_off_img = pg.transform.scale(raw_off, chk_size)
 
 
     #Helpers
@@ -186,21 +186,21 @@ class ShopOverlay(OverlayBase):
             rows_list = self.sell_item_rows
 
         #Rows layout
-        left_x, right_x = self.banner_rect.left + 40, self.banner_rect.right - 40
-        card_width, card_height = (right_x - left_x) - 160, 60
-        btn_size, gap_y = 28, 10
-        top_y = self.banner_rect.top + 100
+        left_x, right_x = self.banner_rect.left + 30, self.banner_rect.right - 30
+        card_width, card_height = (right_x - left_x) - 120, 45
+        btn_size, gap_y = 21, 7
+        top_y = self.banner_rect.top + 75
         y = top_y
         minus_img, plus_img = "UI/raw/UI_Flat_ButtonMinus01a.png", "UI/raw/UI_Flat_ButtonPlus01a.png"
         for it in shop_items:
             card_rect = pg.Rect(left_x, y, card_width, card_height)
-            counter_x_start = card_rect.right + 20
+            counter_x_start = card_rect.right + 15
             center_y = card_rect.centery
             minus_btn = Button(minus_img, minus_img, 
                                counter_x_start, center_y - btn_size // 2, 
                                btn_size, btn_size, lambda: None,)
             plus_btn = Button(plus_img, plus_img,
-                              counter_x_start + btn_size + 50, center_y - btn_size // 2,
+                              counter_x_start + btn_size + 37, center_y - btn_size // 2,
                               btn_size, btn_size, lambda: None,)
             row: dict = {"item": it,
                          "card_rect": card_rect,
@@ -230,29 +230,29 @@ class ShopOverlay(OverlayBase):
         if not rows:
             return result
 
-        left_x, right_x = self.banner_rect.left + 40, self.banner_rect.centerx - 20
-        heading_y = self.banner_rect.top + 60
-        heading_height = self.text_font.get_height() + 50
-        card_y_start = heading_y + heading_height - 60
+        left_x, right_x = self.banner_rect.left + 30, self.banner_rect.centerx - 15
+        heading_y = self.banner_rect.top + 45
+        heading_height = self.text_font.get_height() + 37
+        card_y_start = heading_y + heading_height - 45
         max_cards = min(self.monsters_per_page, len(rows))
-        base_card_height = 80
-        card_gap = 6
+        base_card_height = 60
+        card_gap = 4
 
         if max_cards > 0:
-            available_height = self.banner_rect.bottom - card_y_start - 36
-            card_height = min(base_card_height, max(48, (available_height - (max_cards - 1) * card_gap) // max_cards))
+            available_height = self.banner_rect.bottom - card_y_start - 27
+            card_height = min(base_card_height, max(36, (available_height - (max_cards - 1) * card_gap) // max_cards))
         else:
             card_height = base_card_height
 
         card_width = right_x - left_x
-        y = card_y_start - 12
+        y = card_y_start - 9
         for row in rows[:max_cards]:
             card_rect = pg.Rect(left_x, y, card_width, card_height)
-            inner = card_rect.inflate(-4, -4)
+            inner = card_rect.inflate(-3, -3)
             #Checkbox
             chk_img = self.checkbox_on_img
             chk_rect = chk_img.get_rect()
-            chk_rect.right = self.banner_rect.centerx + 10
+            chk_rect.right = self.banner_rect.centerx + 7
             chk_rect.centery = inner.centery
             row["card_rect"] = card_rect
             row["checkbox_rect"] = chk_rect
@@ -483,7 +483,7 @@ class ShopOverlay(OverlayBase):
         msg_surf = self.text_font.render(self.warning_text, True, (200, 0, 0))
         msg_rect = msg_surf.get_rect()
         msg_rect.centerx = self.banner_rect.centerx
-        msg_rect.bottom = self.banner_rect.bottom - 30
+        msg_rect.bottom = self.banner_rect.bottom - 22
         padding = 6
         bg_rect = msg_rect.inflate(padding * 2, padding * 2)
         pg.draw.rect(screen, (255, 255, 255), bg_rect)
@@ -505,7 +505,7 @@ class ShopOverlay(OverlayBase):
             shadow_surface = self.text_font.render(label, True, color_shadow)
             tx = rect.centerx - text_surface.get_width() // 2
             ty = rect.centery - text_surface.get_height() // 2
-            screen.blit(shadow_surface, (tx + 2, ty + 2))
+            screen.blit(shadow_surface, (tx + 1, ty + 1))
             screen.blit(text_surface, (tx, ty))
 
     def _draw_items_list(self, screen: pg.Surface, context: str) -> None:
@@ -525,7 +525,7 @@ class ShopOverlay(OverlayBase):
             confirm_label = "SELL"
         #Heading
         heading_surf = self.text_font.render(heading_text, True, (24, 24, 24))
-        screen.blit(heading_surf, (self.banner_rect.left + 40, self.banner_rect.top + 70))
+        screen.blit(heading_surf, (self.banner_rect.left + 30, self.banner_rect.top + 52))
         #Rows
         for row in rows:
             it = row["item"]
@@ -534,23 +534,23 @@ class ShopOverlay(OverlayBase):
             plus_btn: Button = row["plus"]
             #Card background
             pg.draw.rect(screen, (230, 170, 80), card_rect, border_radius=8)
-            inner = card_rect.inflate(-4, -4)
+            inner = card_rect.inflate(-3, -3)
             pg.draw.rect(screen, (255, 240, 170), inner, border_radius=8)
             #Item details
             name = it.get("name", "???")
             value = it.get("value", 0) or 0
-            sprite = self._get_sprite(it, (32, 32))
+            sprite = self._get_sprite(it, (24, 24))
             #Icon
-            text_x = inner.left + 8
+            text_x = inner.left + 6
             if sprite is not None:
                 img_rect = sprite.get_rect()
-                img_rect.left = inner.left + 8
+                img_rect.left = inner.left + 6
                 img_rect.centery = inner.centery
                 screen.blit(sprite, img_rect)
-                text_x = img_rect.right + 8
+                text_x = img_rect.right + 6
             #Name
             name_surf = self.text_font.render(name, True, (24, 24, 24))
-            name_y = inner.top + 6
+            name_y = inner.top + 4
             screen.blit(name_surf, (text_x, name_y))
             #Value
             if context == "buy_items":
@@ -559,7 +559,7 @@ class ShopOverlay(OverlayBase):
                 sell_each = int((value or 0) * 0.8)
                 info_text = f"Sells for: {sell_each} coins"
             value_surf = self.small_font.render(info_text, True, (24, 24, 24))
-            screen.blit(value_surf, (text_x, inner.bottom - value_surf.get_height() - 6))
+            screen.blit(value_surf, (text_x, inner.bottom - value_surf.get_height() - 4))
             #Counter buttons
             minus_btn.draw(screen)
             plus_btn.draw(screen)
@@ -577,8 +577,8 @@ class ShopOverlay(OverlayBase):
         #Total
         total_text = f"{total_prefix}: {total} coins"
         total_surf = self.text_font.render(total_text, True, (24, 24, 24))
-        tx = self.banner_rect.left + 40
-        ty = self.banner_rect.bottom - total_surf.get_height() - 30
+        tx = self.banner_rect.left + 30
+        ty = self.banner_rect.bottom - total_surf.get_height() - 22
         screen.blit(total_surf, (tx, ty))
         #Confirm button
         confirm_button.draw(screen)
@@ -587,7 +587,7 @@ class ShopOverlay(OverlayBase):
         label_shadow = self.text_font.render(confirm_label, True, (240, 240, 240))
         lx = rect.centerx - label_surf.get_width() // 2
         ly = rect.centery - label_surf.get_height() // 2
-        screen.blit(label_shadow, (lx + 2, ly + 2))
+        screen.blit(label_shadow, (lx + 1, ly + 1))
         screen.blit(label_surf, (lx, ly))
         #Warning
         self._draw_warning(screen)
@@ -596,7 +596,7 @@ class ShopOverlay(OverlayBase):
         heading_text = "SELL MONSTERS"
         heading_surf = self.text_font.render(heading_text, True, (24, 24, 24))
         hx = self.banner_rect.centerx - heading_surf.get_width() // 2
-        hy = self.banner_rect.top + 40
+        hy = self.banner_rect.top + 30
         screen.blit(heading_surf, (hx, hy))
         layouts = self._layout_monster_rows()
         #Monster cards
@@ -609,31 +609,31 @@ class ShopOverlay(OverlayBase):
             for row, card_rect, chk_rect in layouts:
                 mon = row["monster"]
                 #Card background
-                pg.draw.rect(screen, (230, 170, 80), card_rect, border_radius=8)
-                inner = card_rect.inflate(-4, -4)
-                pg.draw.rect(screen, (255, 240, 170), inner, border_radius=8)
+                pg.draw.rect(screen, (230, 170, 80), card_rect, border_radius=6)
+                inner = card_rect.inflate(-3, -3)
+                pg.draw.rect(screen, (255, 240, 170), inner, border_radius=6)
                 #Monster details
                 name = mon.get("name", "???")
                 level = mon.get("level", None)
                 hp = mon.get("hp", None)
                 max_hp = mon.get("max_hp", None)
-                sprite = self._get_sprite(mon, (48, 48))
+                sprite = self._get_sprite(mon, (36, 36))
                 #Icon
-                text_x = inner.left + 8
+                text_x = inner.left + 6
                 if sprite is not None:
                     img_rect = sprite.get_rect()
-                    img_rect.left = inner.left + 8
-                    img_rect.centery = inner.centery - 2
+                    img_rect.left = inner.left + 6
+                    img_rect.centery = inner.centery - 1
                     screen.blit(sprite, img_rect)
-                    text_x = img_rect.right + 8
+                    text_x = img_rect.right + 6
                 #Name
                 name_surface = self.text_font.render(name, True, (24, 24, 24))
-                name_y = inner.top + 8
+                name_y = inner.top + 6
                 screen.blit(name_surface, (text_x, name_y))
                 #HP/level row
                 if hp is not None and max_hp is not None and max_hp > 0:
                     ratio = max(0.0, min(1.0, float(hp) / float(max_hp)))
-                    text_row_y = name_y + self.small_font.get_height() + 2
+                    text_row_y = name_y + self.small_font.get_height() + 1
                     #Level text
                     if level is not None:
                         lvl_surface = self.small_font.render(f"Lv {level}", True, (24, 24, 24))
@@ -641,17 +641,17 @@ class ShopOverlay(OverlayBase):
                     #HP text
                     hp_text = f"{hp}/{max_hp}"
                     hp_surface = self.small_font.render(hp_text, True, (24, 24, 24))
-                    hp_x = inner.right - hp_surface.get_width() - 16
+                    hp_x = inner.right - hp_surface.get_width() - 12
                     screen.blit(hp_surface, (hp_x, text_row_y))
                     #HP bar
-                    bar_height = 10
-                    bar_y = inner.bottom - bar_height - 6
+                    bar_height = 8
+                    bar_y = inner.bottom - bar_height - 4
                     bar_x = text_x
-                    bar_width = inner.width - (bar_x - inner.left) - 16
+                    bar_width = inner.width - (bar_x - inner.left) - 12
                     bar_rect = pg.Rect(bar_x, bar_y, bar_width, bar_height)
-                    pg.draw.rect(screen, (60, 40, 40), bar_rect, border_radius=4)
+                    pg.draw.rect(screen, (60, 40, 40), bar_rect, border_radius=3)
                     fill_rect = pg.Rect(bar_x, bar_y, int(bar_width * ratio), bar_height)
-                    pg.draw.rect(screen, (60, 200, 80), fill_rect, border_radius=4)
+                    pg.draw.rect(screen, (60, 200, 80), fill_rect, border_radius=3)
                 #Checkbox
                 img = self.checkbox_on_img if row.get("selected", False) else self.checkbox_off_img
                 screen.blit(img, row["checkbox_rect"])
@@ -661,14 +661,14 @@ class ShopOverlay(OverlayBase):
         page_text = f"Page {self.monster_page_index + 1}/{max(1, self._max_monster_page_index() + 1)}"
         page_surf = self.small_font.render(page_text, True, (24, 24, 24))
         btn_center_y = self.button_monsters_prev.hitbox.centery
-        px = self.banner_rect.centerx - page_surf.get_width() // 2 + 8
-        py = btn_center_y - page_surf.get_height() // 2 + 4
+        px = self.banner_rect.centerx - page_surf.get_width() // 2 + 6
+        py = btn_center_y - page_surf.get_height() // 2 + 3
         screen.blit(page_surf, (px, py))
         #Total value text
         total_text = f"Total value: {self.sell_monsters_total} coins"
         total_surf = self.text_font.render(total_text, True, (24, 24, 24))
-        tx = self.banner_rect.left + 40
-        ty = self.banner_rect.bottom - total_surf.get_height() - 24
+        tx = self.banner_rect.left + 30
+        ty = self.banner_rect.bottom - total_surf.get_height() - 18
         screen.blit(total_surf, (tx, ty))
         #Confirm SELL button
         self.button_confirm_sell.draw(screen)
@@ -678,13 +678,13 @@ class ShopOverlay(OverlayBase):
         label_shadow = self.text_font.render(label, True, (240, 240, 240))
         lx = rect.centerx - label_surf.get_width() // 2
         ly = rect.centery - label_surf.get_height() // 2
-        screen.blit(label_shadow, (lx + 2, ly + 2))
+        screen.blit(label_shadow, (lx + 1, ly + 1))
         screen.blit(label_surf, (lx, ly))
     
     def _draw_sell_menu(self, screen: pg.Surface) -> None:
         heading_text = "SELL"
         heading_surf = self.text_font.render(heading_text, True, (24, 24, 24))
-        screen.blit(heading_surf, (self.banner_rect.left + 40, self.banner_rect.top + 70))
+        screen.blit(heading_surf, (self.banner_rect.left + 30, self.banner_rect.top + 52))
         #Buttons
         self.button_sell_items_menu.draw(screen)
         self.button_sell_monsters_menu.draw(screen)
@@ -709,9 +709,9 @@ class ShopOverlay(OverlayBase):
         #Title
         title_surf = self.title_font.render(self.title_text, True, (24, 24, 24))
         title_shadow = self.title_font.render(self.title_text, True, (240, 240, 240))
-        x = self.banner_rect.left + 30
-        y = self.banner_rect.top + 30
-        screen.blit(title_shadow, (x + 3, y + 3))
+        x = self.banner_rect.left + 22
+        y = self.banner_rect.top + 22
+        screen.blit(title_shadow, (x + 2, y + 2))
         screen.blit(title_surf, (x, y))
 
         #Mode-specific drawing
