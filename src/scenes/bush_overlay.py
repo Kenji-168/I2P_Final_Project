@@ -113,14 +113,19 @@ class BushOverlay(BattleOverlay):
                 self.button_yes.update(dt)
                 self.button_no.update(dt)
                 return
-            super().update(dt)
-            return
+            if self.capture_error_visible:
+                if (input_manager.key_pressed(pg.K_RETURN) or input_manager.key_pressed(pg.K_SPACE)):
+                    if self.on_finish:
+                        self.on_finish()
+                return
 
         # normal battle input
         self.button_fight.update(dt)
         self.button_item.update(dt)
         self.button_switch.update(dt)
         self.button_run.update(dt)
+
+        super().update(dt)
 
     @override
     def _post_battle_popup(self, screen: pg.Surface) -> None:
@@ -168,4 +173,3 @@ class BushOverlay(BattleOverlay):
             return
         elif self.capture_error_visible:
             return
-        return super()._post_battle_popup(screen)
