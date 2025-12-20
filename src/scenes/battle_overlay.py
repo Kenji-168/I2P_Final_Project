@@ -118,6 +118,19 @@ class BattleOverlay(OverlayBase):
         #Current active effects
         self.active_effects: list[str] = []
 
+        #Attack animation state
+        self.attack_animation_active: bool = False
+        self.attack_animation_timer: float = 0.0
+        self.attack_animation_duration: float = 0.6  # 0.6 seconds
+        self.attack_is_player: bool = False  # True if player attacking, False if enemy
+        self.attack_damage: int = 0  # Damage to display
+        
+        #Load attack sprite
+        try:
+            self.attack_sprite_sheet = pg.image.load("assets/images/attack/attack7.png").convert_alpha()
+        except Exception:
+            self.attack_sprite_sheet = None
+
         #Bottom banner
         self.banner_img = pg.image.load("assets/images/UI/raw/UI_Flat_Frame03a.png").convert_alpha()
         self.banner_height = GameSettings.TILE_SIZE * 3
@@ -364,6 +377,12 @@ class BattleOverlay(OverlayBase):
 
         self._set_message(f"Enemy {a_name} deals {dmg} on player's {d_name}.\n"
                           f"DMG = {eff}x ({atk_pot_mult} * {atk_val}) - ({def_pot_mult} * {def_val})")
+
+        # Start enemy attack animation
+        self.attack_damage = dmg
+        self.attack_is_player = False
+        self.attack_animation_active = True
+        self.attack_animation_timer = self.attack_animation_duration
 
         self._switch_if_dead()
         self._battle_is_over()
@@ -733,6 +752,12 @@ class BattleOverlay(OverlayBase):
         self._set_message(f"Player's {A_name} deals {dmg} on enemy {D_name}.\n"
                           f"DMG = {eff}x ({atk_pot_mult} * {atk_val}) - ({def_pot_mult} * {def_val})")
 
+        # Start player attack animation
+        self.attack_damage = dmg
+        self.attack_is_player = True
+        self.attack_animation_active = True
+        self.attack_animation_timer = self.attack_animation_duration
+
         self._switch_if_dead()
         if self._battle_is_over():
             return
@@ -854,19 +879,96 @@ class BattleOverlay(OverlayBase):
 
     def _draw_battle_sprites(self, screen: pg.Surface) -> None:
         enemy_mon = self._get_active_enemy()
+        player_mon = self._get_active_player()
+        
+        # Calculate position offsets for animation
+        enemy_offset_x, enemy_offset_y = 0, 0
+        player_offset_x, player_offset_y = 0, 0
+        
+        if self.attack_animation_active:
+            if self.attack_is_player:
+                # Player attacking: player moves top-right
+                player_offset_x = 10
+                player_offset_y = -10
+            else:
+                # Enemy attacking: enemy moves down-left
+                enemy_offset_x = -10
+                enemy_offset_y = 10
+        
+        # Draw enemy sprite with offset
         if enemy_mon is not None:
             sprite = self._get_sprite(enemy_mon, (192, 192), "front")
             if sprite is not None:
                 img_rect = sprite.get_rect()
-                img_rect.bottomright = (GameSettings.SCREEN_WIDTH - 270, self.banner_height // 2 + 180)
-                screen.blit(sprite, img_rect)
-        player_mon = self._get_active_player()
+                img_rect.bottomright = (GameSettings.SCREEN_WIDTH - 270 + enemy_offset_x, 
+                                       self.banner_height // 2 + 180 + enemy_offset_y)
+                
+                # Dim enemy sprite if being attacked
+                if self.attack_animation_active and self.attack_is_player:
+                    # Create a dimmed version that respects alpha channel
+                    dimmed_sprite = sprite.copy()
+                    # Use pixel array to darken only non-transparent pixels
+                    pixel_array = pg.surfarray.pixels3d(dimmed_sprite)
+                    pixel_array[:] = (pixel_array * 0.6).astype('uint8')  # Darken by 40%
+                    del pixel_array  # Unlock the surface
+                    screen.blit(dimmed_sprite, img_rect)
+                else:
+                    screen.blit(sprite, img_rect)
+        
+        # Draw player sprite with offset
         if player_mon is not None:
             sprite = self._get_sprite(player_mon, (192, 192), "back")
             if sprite is not None:
                 img_rect = sprite.get_rect()
-                img_rect.bottomleft = (300, GameSettings.SCREEN_HEIGHT - self.banner_height - 20)
-                screen.blit(sprite, img_rect)
+                img_rect.bottomleft = (300 + player_offset_x, 
+                                      GameSettings.SCREEN_HEIGHT - self.banner_height - 20 + player_offset_y)
+                
+                # Dim player sprite if being attacked
+                if self.attack_animation_active and not self.attack_is_player:
+                    # Create a dimmed version that respects alpha channel
+                    dimmed_sprite = sprite.copy()
+                    # Use pixel array to darken only non-transparent pixels
+                    pixel_array = pg.surfarray.pixels3d(dimmed_sprite)
+                    pixel_array[:] = (pixel_array * 0.6).astype('uint8')  # Darken by 40%
+                    del pixel_array  # Unlock the surface
+                    screen.blit(dimmed_sprite, img_rect)
+                else:
+                    screen.blit(sprite, img_rect)
+        
+        # Draw attack animation overlay and damage numbers
+        if self.attack_animation_active and self.attack_sprite_sheet is not None:
+            if self.attack_is_player:
+                # Player attacking enemy: show attack sprite on enemy and damage to enemy's left
+                if enemy_mon is not None:
+                    # Attack sprite overlay on enemy (increased by 20%: 96 * 1.2 = 115)
+                    attack_sprite = pg.transform.scale(self.attack_sprite_sheet, (115, 115))
+                    attack_rect = attack_sprite.get_rect()
+                    attack_rect.center = (GameSettings.SCREEN_WIDTH - 270 - 96, 
+                                         self.banner_height // 2 + 90)
+                    screen.blit(attack_sprite, attack_rect)
+                    
+                    # Damage number to enemy's left (red)
+                    damage_text = str(self.attack_damage)
+                    damage_surf = self.title_font.render(damage_text, True, (255, 50, 50))
+                    damage_x = GameSettings.SCREEN_WIDTH - 270 - 180
+                    damage_y = self.banner_height // 2 + 70
+                    screen.blit(damage_surf, (damage_x, damage_y))
+            else:
+                # Enemy attacking player: show attack sprite on player and damage to player's right
+                if player_mon is not None:
+                    # Attack sprite overlay on player (increased by 20%: 96 * 1.2 = 115)
+                    attack_sprite = pg.transform.scale(self.attack_sprite_sheet, (115, 115))
+                    attack_rect = attack_sprite.get_rect()
+                    attack_rect.center = (300 + 96, 
+                                         GameSettings.SCREEN_HEIGHT - self.banner_height - 115)
+                    screen.blit(attack_sprite, attack_rect)
+                    
+                    # Damage number to player's right (red)
+                    damage_text = str(self.attack_damage)
+                    damage_surf = self.title_font.render(damage_text, True, (255, 50, 50))
+                    damage_x = 300 + 220
+                    damage_y = GameSettings.SCREEN_HEIGHT - self.banner_height - 135
+                    screen.blit(damage_surf, (damage_x, damage_y))
 
     def _draw_effect_icons(self, screen: pg.Surface, inner_rect: pg.Rect) -> None:
         if not self.active_effects:
@@ -1062,6 +1164,13 @@ class BattleOverlay(OverlayBase):
         if self.switch_overlay_visible:
             self._update_switch_overlay(dt)
             return
+
+        # Update attack animation
+        if self.attack_animation_active:
+            self.attack_animation_timer -= dt
+            if self.attack_animation_timer <= 0.0:
+                self.attack_animation_active = False
+                self.attack_animation_timer = 0.0
 
         if self.in_attack_sequence:
             self.attack_timer -= dt
