@@ -59,6 +59,17 @@ class SettingScene(OverlayBase):
         self._mute_label_pos: tuple[int, int] = (0, 0)
         self._toggle_clicked = False
 
+        #Toggle hitbox
+        self.show_hitbox = getattr(GameSettings, "DRAW_HITBOXES", True)
+        self.hitbox_toggle_rect = self.toggle_on_img.get_rect()
+        hitbox_off = self.section_font.size("HITBOX: OFF")
+        hitbox_on = self.section_font.size("HITBOX: ON")
+        self._hitbox_label_width = max(hitbox_off[0], hitbox_on[0])
+        self._hitbox_label_height = hitbox_off[1]
+        self._hitbox_status_text = "HITBOX: ON"
+        self._hitbox_label_pos: tuple[int, int] = (0, 0)
+        self._hitbox_toggle_clicked = False
+
         #Back button
         px, py = self.banner_rect.centerx, self.banner_rect.centery + 90
         size_back = 60
@@ -86,6 +97,11 @@ class SettingScene(OverlayBase):
         slider_top = section_y + self.section_font.get_height() + 9
         toggle_y = slider_top + self.slider_height + 16
         return slider_left, heading_y, section_y, slider_top, toggle_y
+    
+    #Hitbox toggle
+    def _toggle_hitbox(self):
+        self.show_hitbox = not self.show_hitbox
+        GameSettings.DRAW_HITBOXES = self.show_hitbox
     
     #Button helpers
     def _quit_game(self):
@@ -232,6 +248,23 @@ class SettingScene(OverlayBase):
         if not mouse_clicked:
             self._toggle_clicked = False
 
+        #Hitbox toggle setup
+        self._hitbox_status_text = f"HITBOX: {'ON' if self.show_hitbox else 'OFF'}"
+        hitbox_label_surf = self.section_font.render(self._hitbox_status_text, True, (0, 0, 0))
+        slider_rect = pg.Rect(slider_left, slider_top, self.slider_width, self.slider_height)
+        hitbox_toggle_x = slider_rect.right + 12 + 50  # Align after the volume number
+        hitbox_label_x = hitbox_toggle_x - self._hitbox_label_width - 16
+        hitbox_label_y = toggle_y + (self.hitbox_toggle_rect.height - self._hitbox_label_height) // 2
+        self._hitbox_label_pos = (hitbox_label_x, hitbox_label_y)
+        self.hitbox_toggle_rect.topleft = (hitbox_toggle_x, toggle_y)
+
+        #Hitbox toggle click
+        if self.hitbox_toggle_rect.collidepoint(mouse_pos) and mouse_clicked and not self._hitbox_toggle_clicked:
+            self._hitbox_toggle_clicked = True
+            self._toggle_hitbox()
+        if not mouse_clicked:
+            self._hitbox_toggle_clicked = False
+
         #Buttons
         self.button_back.update(dt)
 
@@ -292,6 +325,16 @@ class SettingScene(OverlayBase):
         
         toggle_img = self.toggle_on_img if self.is_muted else self.toggle_off_img
         screen.blit(toggle_img, self.toggle_rect)
+
+        #Hitbox label & toggle
+        hitbox_label = self.section_font.render(self._hitbox_status_text, True, (24, 24, 24))
+        hitbox_label_shadow = self.section_font.render(self._hitbox_status_text, True, (240, 240, 240))
+        hitbox_label_x, hitbox_label_y = self._hitbox_label_pos
+        screen.blit(hitbox_label_shadow, (hitbox_label_x + 1, hitbox_label_y + 1))
+        screen.blit(hitbox_label, (hitbox_label_x, hitbox_label_y))
+        
+        hitbox_toggle_img = self.toggle_off_img if self.show_hitbox else self.toggle_on_img
+        screen.blit(hitbox_toggle_img, self.hitbox_toggle_rect)
 
         #Back button message
         if self.message_text:
