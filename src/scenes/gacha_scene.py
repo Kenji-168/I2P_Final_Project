@@ -69,7 +69,25 @@ class GachaScene(Scene):
         
     @override
     def enter(self) -> None:
-        pass
+        # Refresh dialogue state based on current bag state
+        bag = self.game_manager.bag
+        self.is_first_visit = bag.first_gacha_visit if bag else True
+        
+        if self.is_first_visit:
+            self.dialogues = [
+                "Hey there trainer!",
+                "Do you know there are some treasures that the shopkeeper keeps for himself?",
+                "I heard that he lets you trade with him for some of 'em if you give him some special key.",
+                "I got one key here...",
+                "Received one key!",
+                "If you want more, you can trade me some coins for 'em"
+            ]
+        else:
+            self.dialogues = ["You want to buy some more keys?"]
+        
+        self.dialogue_index = 0
+        self.show_yn_selection = False
+        self.yn_selected_index = 0
     
     @override
     def exit(self) -> None:
