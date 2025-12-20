@@ -3,13 +3,14 @@ from src.utils import Logger, GameSettings, Position, Teleport
 import json, os
 import random
 import pygame as pg
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from src.maps.map import Map
     from src.entities.player import Player
     from src.entities.enemy_trainer import EnemyTrainer
     from src.entities.npc_character import NPCCharacter
+    from src.entities.monster import Monster
     from src.data.bag import Bag
 
 class GameManager:
@@ -19,8 +20,9 @@ class GameManager:
     npc_characters: dict[str, list[NPCCharacter]]
     bag: "Bag"
     
-    #Wild monsters
-    wild_monsters: list[dict]
+    #Monsters database
+    monster_bases: dict[str, dict[str, Any]]
+    wild_monsters: list
 
     # Map properties
     current_map_key: str
@@ -31,7 +33,8 @@ class GameManager:
                  enemy_trainers: dict[str, list[EnemyTrainer]],
                  npc_characters: dict[str, list[NPCCharacter]], 
                  bag: Bag | None = None,
-                 wild_monsters: list[dict] | None = None):
+                 wild_monsters: list | None = None,
+                 monster_bases: dict[str, dict[str, Any]] | None = None):
                      
         from src.data.bag import Bag
         # Game Properties
@@ -42,6 +45,7 @@ class GameManager:
         self.npc_characters = npc_characters
         self.bag = bag if bag is not None else Bag([], [])
         self.wild_monsters = wild_monsters or []
+        self.monster_bases = monster_bases or {}
         
     @property
     def current_map(self) -> Map:
@@ -66,12 +70,27 @@ class GameManager:
         spawn_pos = new_map.get_spawn_for(prev_map)
         if self.player is not None:
             self.player.position = spawn_pos.copy()
+    
+    #Monster helpers
+    def build_monster(self, name: str, level: int, hp: int | None = None) -> "Monster":
+        base = self.monster_bases.get(name)
+        if base is None:
+            raise KeyError(f"Unknown monster name: {name}")
+        from src.entities.monster import Monster
+        return Monster.from_base(base, level, hp)
+
+    def build_monster_dict(self, name: str, level: int, hp: int | None = None) -> dict:
+        mon = self.build_monster(name, level, hp)
+        return mon.to_runtime_dict()
             
     def get_random_wild_monster(self) -> dict | None:
         if not self.wild_monsters:
             return None
-        base = random.choice(self.wild_monsters)
-        mon = dict(base)
+        mon = random.choice(self.wild_monsters)
+        if hasattr(mon, "to_runtime_dict"):
+            mon.heal_full()
+            return mon.to_runtime_dict()
+        mon = dict(mon)
         if "max_hp" in mon:
             mon["hp"] = mon.get("max_hp", mon.get("hp", 0))
         return mon
@@ -113,14 +132,23 @@ class GameManager:
             block["enemy_trainers"] = [t.to_dict() for t in self.enemy_trainers.get(key, [])]
             block["npc_characters"] = [n.to_dict() for n in self.npc_characters.get(key, [])]
             map_blocks.append(block)
-        return {
-            "map": map_blocks,
-            "current_map": self.current_map_key,
-            "player": self.player.to_dict() if self.player is not None else None,
-            "bag": self.bag.to_dict(),
-            "wild_monsters": self.wild_monsters
-        }
 
+        wild_out: list[dict[str, Any]] = []
+        for wm in self.wild_monsters:
+            if hasattr(wm, "to_save_dict"):
+                wild_out.append(wm.to_save_dict())
+            else:
+                wild_out.append(wm)
+
+        root: dict[str, object] = {"map": map_blocks,
+                                   "current_map": self.current_map_key,
+                                   "player": self.player.to_dict() if self.player is not None else None,
+                                   "bag": self.bag.to_dict(),
+                                   "wild_monsters": wild_out}
+        if self.monster_bases:
+            root["monsters"] = list(self.monster_bases.values())
+        return root
+    
     @classmethod
     def from_dict(cls, data: dict[str, object]) -> "GameManager":
         from src.maps.map import Map
@@ -128,7 +156,16 @@ class GameManager:
         from src.entities.enemy_trainer import EnemyTrainer
         from src.entities.npc_character import NPCCharacter
         from src.data.bag import Bag
+        from src.entities.monster import Monster
         
+        Logger.info("Loading monster database")
+        monsters_list = data.get("monsters", []) or []
+        monster_bases: dict[str, dict[str, Any]] = {}
+        for entry in monsters_list:
+            name = entry.get("name")
+            if isinstance(name, str):
+                monster_bases[name] = entry
+
         Logger.info("Loading maps")
         maps_data = data["map"]
         maps: dict[str, Map] = {}
@@ -140,14 +177,14 @@ class GameManager:
             maps[path] = Map.from_dict(entry)
 
         current_map = data["current_map"]
-        gm = cls(
-            maps, current_map,
-            None, # Player
-            trainers,
-            npcs,
-            bag=None,
-            wild_monsters=data.get("wild_monsters", []) or []
-        )
+        gm = cls(maps, 
+                 current_map,
+                 None, # Player
+                 trainers,
+                 npcs,
+                 bag=None,
+                 wild_monsters=data.get("wild_monsters", []) or [],
+                 monster_bases=monster_bases)
         gm.current_map_key = current_map
         
         Logger.info("Loading enemy trainers")
@@ -164,8 +201,15 @@ class GameManager:
         if data.get("player"):
             gm.player = Player.from_dict(data["player"], gm)
         
+        Logger.info("Loading wild monsters")
+        raw_wild = data.get("wild_monsters", []) or []
+        if monster_bases:
+            gm.wild_monsters = [Monster.from_save(monster_bases, w) for w in raw_wild]
+        else:
+            gm.wild_monsters = list(raw_wild)
+        
         Logger.info("Loading bag")
         from src.data.bag import Bag as _Bag
-        gm.bag = Bag.from_dict(data.get("bag", {})) if data.get("bag") else _Bag([], [])
+        gm.bag = Bag.from_dict(data.get("bag", {}), monster_bases) if data.get("bag") else _Bag([], [])
 
         return gm

@@ -35,10 +35,25 @@ class BushOverlay(BattleOverlay):
 
             self.player_won = True
             self.player_ran = False
-            self.capture_prompt_visible = True
+            
+            # Apply progression (XP, Level Up, Evolution)
+            self._apply_post_battle_progression()
+            
+            # If evolution triggered, it will set self.evo_active = True
+            # We wait for it to finish before showing capture prompt
+            if not self.evo_active:
+                self.capture_prompt_visible = True
 
             self.post_message_lines.append("Wild monster defeated!")
-            self.post_message_lines.append("Capture monster? (Y/N)")
+            # If we evolved, we might have level up lines or evo lines already, 
+            # but we append the capture prompt text last in the update loop or here
+            if not self.evo_active:
+                self.post_message_lines.append("Capture monster? (Y/N)")
+            
+            # Append level up info if any
+            if self.level_up_lines and not self.evo_active:
+                 self.post_message_lines.extend(self.level_up_lines)
+
             return True
 
         #Player lose
@@ -96,6 +111,13 @@ class BushOverlay(BattleOverlay):
 
             if input_manager.key_pressed(pg.K_ESCAPE):
                 self._close_item_overlay()
+            if input_manager.key_pressed(pg.K_ESCAPE):
+                self._close_item_overlay()
+            return
+
+        #Switch Overlay
+        if self.switch_overlay_visible:
+            self._update_switch_overlay(dt)
             return
 
         #Attack sequence
@@ -109,6 +131,23 @@ class BushOverlay(BattleOverlay):
 
         #Post-battle popup
         if self.post_battle_visible:
+            # If evolution is active, let base class handle it
+            if self.evo_active:
+                 # Standard update will call _update_evolution_animation via super().update() if we don't block it
+                 # Actually base update() calls it. 
+                 pass
+            else:
+                # If we were waiting for evo to finish, checking here ensures we transition to capture
+                # But we need to make sure we set the prompt visible once evo finishes
+                if self.player_won and not self.capture_prompt_visible and not self.capture_error_visible and not self.player_ran:
+                     self.capture_prompt_visible = True
+                     # Re-add lines that might be missing or refresh them
+                     self.post_message_lines.clear()
+                     self.post_message_lines.append("Wild monster defeated!")
+                     if self.level_up_lines:
+                         self.post_message_lines.extend(self.level_up_lines)
+                     self.post_message_lines.append("Capture monster? (Y/N)")
+
             if self.capture_prompt_visible:
                 self.button_yes.update(dt)
                 self.button_no.update(dt)
@@ -118,6 +157,10 @@ class BushOverlay(BattleOverlay):
                     if self.on_finish:
                         self.on_finish()
                 return
+
+        if self.switch_overlay_visible:
+            self._update_switch_overlay(dt)
+            return
 
         # normal battle input
         self.button_fight.update(dt)

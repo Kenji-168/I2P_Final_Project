@@ -160,11 +160,20 @@ class GameScene(Scene):
     def _start_battle(self, trainer):
         self.current_battle_trainer = trainer
         #Enemy team
-        enemy_team = trainer.monsters
+        enemy_team: list[dict] = []
+        for m in getattr(trainer, "monsters", []):
+            if hasattr(m, "to_runtime_dict"):
+                enemy_team.append(m.to_runtime_dict())
+            elif isinstance(m, dict):
+                enemy_team.append(m)
         #Player team
         bag = self.game_manager.bag
-        bag_dict = bag.to_dict()
-        player_team = bag_dict.get("monsters", []) or []
+        if hasattr(bag, "get_runtime_monsters"):
+            player_team = bag.get_runtime_monsters()
+        else:
+            bag_dict = bag.to_dict()
+            player_team = bag_dict.get("player_monsters", []) or []
+
         #Create overlay
         self.battle_overlay = BattleOverlay(enemy_team, player_team, bag)
         self.battle_overlay.on_finish = self._end_battle
@@ -181,7 +190,20 @@ class GameScene(Scene):
         if overlay.player_won and trainer is not None:
             trainer.defeated = True
             self._give_reward_coins(overlay.reward_coins)
-        # Clear current battle state
+        
+        #Update bag and monsters_data
+        for m in overlay.player_team:
+            m.pop("_evo_old_sprite_path", None)
+        bag = self.game_manager.bag
+        for m in overlay.player_team:
+            m.pop("_evo_old_sprite_path", None)
+        if hasattr(bag, "set_runtime_monsters"):
+            bag.set_runtime_monsters(overlay.player_team)
+        else:
+            if hasattr(bag, "_monsters_data"):
+                bag._monsters_data = overlay.player_team
+                
+        #Clear current battle state
         self.battle_overlay = None
         self.current_battle_trainer = None
 
@@ -204,8 +226,11 @@ class GameScene(Scene):
 
         #Player team from bag
         bag = self.game_manager.bag
-        bag_dict = bag.to_dict()
-        player_team = bag_dict.get("monsters", []) or []
+        if hasattr(bag, "get_runtime_monsters"):
+            player_team = bag.get_runtime_monsters()
+        else:
+            bag_dict = bag.to_dict()
+            player_team = bag_dict.get("player_monsters", []) or []
 
         #Play bush battle music
         sound_manager.play_bgm("RBY 110 Battle! (Wild Pokemon).ogg")

@@ -99,8 +99,8 @@ class ShopOverlay(OverlayBase):
         if self.mode == "sell_monsters":
             return "sell_monsters"
         return None
-
-    def _get_sprite(self, data: dict, size: tuple[int, int]) -> pg.Surface | None:
+    
+    def _get_item_sprite(self, data: dict, size: tuple[int, int]) -> pg.Surface | None:
         path = data.get("sprite_path")
         if not path:
             return None
@@ -115,6 +115,31 @@ class ShopOverlay(OverlayBase):
             img = pg.transform.scale(img, size)
         except Exception:
             return None
+        self._sprite_cache[key] = img
+        return img
+
+    def _get_monster_sprite(self, data: dict, size: tuple[int, int], facing: str = "front") -> pg.Surface | None:
+        path = data.get("sprite_path")
+        if path is None:
+            return None
+        key = (path, size, facing)
+        if key in self._sprite_cache:
+            return self._sprite_cache[key]
+        full_path = path
+        if not full_path.startswith("assets/"):
+            full_path = "assets/images/" + full_path
+        try:
+            sheet = pg.image.load(full_path).convert_alpha()
+        except Exception:
+            return None
+        sheet_w, sheet_h = sheet.get_width(), sheet.get_height()
+        half_w = sheet_w // 2 if sheet_w >= 2 else sheet_w
+        if facing == "back":
+            src_rect = pg.Rect(half_w, 0, half_w, sheet_h)
+        else:
+            src_rect = pg.Rect(0, 0, half_w, sheet_h)
+        cropped = sheet.subsurface(src_rect).copy()
+        img = pg.transform.scale(cropped, size)
         self._sprite_cache[key] = img
         return img
     
@@ -132,7 +157,14 @@ class ShopOverlay(OverlayBase):
         bag = getattr(self.game_manager, "bag", None)
         if bag is None:
             return []
-        return getattr(bag, "_monsters_data", []) or []
+        raw = getattr(bag, "_monsters_data", []) or []
+        mons: list[dict] = []
+        for m in raw:
+            if hasattr(m, "to_runtime_dict"):
+                mons.append(m.to_runtime_dict())
+            elif isinstance(m, dict):
+                mons.append(m)
+        return mons
 
     def _find_coins_entry(self) -> dict | None:
         items = self._get_bag_items()
@@ -283,11 +315,25 @@ class ShopOverlay(OverlayBase):
                 total += sell_value_each * sell_count
         elif context == "sell_monsters":
             rows = self.sell_monster_rows
+            from src.entities.monster import Monster as MonsterEntity
             for row in rows:
                 if not row.get("selected", False):
                     continue
                 mon = row["monster"]
-                base_value = mon.get("value", 0) or 0
+                gm = self.game_manager
+                base_value = 0
+                name = mon.get("name", "")
+                level = int(mon.get("level", 1))
+                bases = getattr(gm, "monster_bases", {}) if gm is not None else {}
+                base_entry = bases.get(name)
+                if base_entry:
+                    try:
+                        m_obj = MonsterEntity.from_base(base_entry, level)
+                        base_value = m_obj.value
+                    except Exception:
+                        base_value = mon.get("value", 0) or 0
+                else:
+                    base_value = mon.get("value", 0) or 0
                 hp = mon.get("hp", 0)
                 max_hp = mon.get("max_hp", 0)
                 #Dead monsters worth 0.8x value
@@ -539,7 +585,7 @@ class ShopOverlay(OverlayBase):
             #Item details
             name = it.get("name", "???")
             value = it.get("value", 0) or 0
-            sprite = self._get_sprite(it, (24, 24))
+            sprite = self._get_item_sprite(it, (24, 24))
             #Icon
             text_x = inner.left + 6
             if sprite is not None:
@@ -617,7 +663,7 @@ class ShopOverlay(OverlayBase):
                 level = mon.get("level", None)
                 hp = mon.get("hp", None)
                 max_hp = mon.get("max_hp", None)
-                sprite = self._get_sprite(mon, (36, 36))
+                sprite = self._get_monster_sprite(mon, (36, 36), "front")
                 #Icon
                 text_x = inner.left + 6
                 if sprite is not None:

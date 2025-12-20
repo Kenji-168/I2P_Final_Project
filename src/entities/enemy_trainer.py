@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import override
 
 from .entity import Entity
+from src.entities.monster import Monster
 from src.sprites import Sprite, Animation
 from src.core import GameManager
 from src.utils import GameSettings, Direction, Position, PositionCamera
@@ -30,7 +31,7 @@ class EnemyTrainer(Entity):
     def __init__(self, x: float, y: float, game_manager: GameManager,
         classification: EnemyTrainerClassification = EnemyTrainerClassification.STATIONARY,
         max_tiles: int | None = 2, facing: Direction | None = None,
-        sprite_path: str | None = None, monsters: list[dict] | None = None) -> None:
+        sprite_path: str | None = None, monsters: list | None = None) -> None:
 
         super().__init__(x, y, game_manager)
         self.classification = classification
@@ -49,7 +50,7 @@ class EnemyTrainer(Entity):
         self.defeated = False
         
         #Store team
-        self.monsters: list[dict] = monsters or []  
+        self.monsters: list = monsters or []  
 
         #Sprite setup
         if sprite_path is None:
@@ -168,7 +169,19 @@ class EnemyTrainer(Entity):
         #Sprite path
         sprite_path = data.get("sprite_path")
         #Monsters
-        monsters = data.get("monsters", []) or []
+        raw_monsters = data.get("enemy_monsters", []) or []
+        monsters: list = []
+        if getattr(game_manager, "monster_bases", None):
+            for entry in raw_monsters:
+                if isinstance(entry, Monster):
+                    monsters.append(entry)
+                elif isinstance(entry, dict):
+                    try:
+                        monsters.append(Monster.from_save(game_manager.monster_bases, entry))
+                    except Exception:            
+                        monsters.append(entry)
+        else:
+            monsters = list(raw_monsters)
 
         trainer = cls(data["x"] * GameSettings.TILE_SIZE,
                       data["y"] * GameSettings.TILE_SIZE,
@@ -185,6 +198,12 @@ class EnemyTrainer(Entity):
         base["facing"] = self.direction.name
         base["max_tiles"] = self.max_tiles
         base["sprite_path"] = self.sprite_path
-        base["monsters"] = self.monsters
+        mons_out: list[dict] = []
+        for m in self.monsters:
+            if hasattr(m, "to_save_dict"):
+                mons_out.append(m.to_save_dict())
+            else:
+                mons_out.append(m)
+        base["enemy_monsters"] = mons_out
         base["defeated"] = self.defeated
         return base

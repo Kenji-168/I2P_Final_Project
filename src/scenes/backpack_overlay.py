@@ -44,7 +44,7 @@ class BackpackOverlay(OverlayBase):
 
 
     #Generic sprite loader
-    def _get_sprite(self, data: dict, size: tuple[int, int]) -> pg.Surface | None:
+    def _get_item_sprite(self, data: dict, size: tuple[int, int]) -> pg.Surface | None:
         path = data.get("sprite_path")
         if not path:
             return None
@@ -56,16 +56,48 @@ class BackpackOverlay(OverlayBase):
             full_path = f"assets/images/{full_path}"
         try:
             img = pg.image.load(full_path).convert_alpha()
-            img = pg.transform.scale(img, size)
+            img = pg.transform.smoothscale(img, size)
         except Exception:
             return None
+        self._sprite_cache[key] = img
+        return img
+    
+    def _get_monster_sprite(self, data: dict, size: tuple[int, int], facing: str = "front") -> pg.Surface | None:
+        path = data.get("sprite_path")
+        if path is None:
+            return None
+        key = (path, size, facing)
+        if key in self._sprite_cache:
+            return self._sprite_cache[key]
+        full_path = path
+        if not full_path.startswith("assets/"):
+            full_path = "assets/images/" + full_path
+        try:
+            sheet = pg.image.load(full_path).convert_alpha()
+        except Exception:
+            return None
+        sheet_w, sheet_h = sheet.get_width(), sheet.get_height()
+        half_w = sheet_w // 2 if sheet_w >= 2 else sheet_w
+        if facing == "back":
+            src_rect = pg.Rect(half_w, 0, half_w, sheet_h)
+        else:
+            src_rect = pg.Rect(0, 0, half_w, sheet_h)
+        cropped = sheet.subsurface(src_rect).copy()
+        img = pg.transform.smoothscale(cropped, size)
         self._sprite_cache[key] = img
         return img
     
     #Helper functions
     def _all_monsters(self) -> list[dict]:
         bag = self.game_manager.bag
-        return getattr(bag, "_monsters_data", [])
+        raw_list = getattr(bag, "_monsters_data", []) or []
+        mons: list[dict] = []
+        for m in raw_list:
+            if hasattr(m, "to_runtime_dict"):
+                mons.append(m.to_runtime_dict())
+            elif isinstance(m, dict):
+                mons.append(m)
+        return mons
 
     def _max_page_index(self) -> int:
         mons = self._all_monsters()
@@ -158,7 +190,7 @@ class BackpackOverlay(OverlayBase):
                     level  = mon.get("level")
                     hp     = mon.get("hp")
                     max_hp = mon.get("max_hp")
-                    sprite = self._get_sprite(mon, (36, 36))
+                    sprite = self._get_monster_sprite(mon, (36, 36), "front")
                 else:
                     name   = getattr(mon, "name", "???")
                     level  = getattr(mon, "level", None)
@@ -236,7 +268,7 @@ class BackpackOverlay(OverlayBase):
                 if isinstance(it, dict):
                     name   = it.get("name", "???")
                     count  = it.get("count", 0)
-                    sprite = self._get_sprite(it, (24, 24))
+                    sprite = self._get_item_sprite(it, (24, 24))
                 else:
                     name   = getattr(it, "name", "???")
                     count  = getattr(it, "count", 0)
