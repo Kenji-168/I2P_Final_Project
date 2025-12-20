@@ -96,6 +96,10 @@ class GameScene(Scene):
         self._last_chat_id_seen: int = 0
         self._online_last_pos: dict[int, tuple[float, float]] = {}
 
+        #Bush encounter state
+        self.bush_encounter_cooldown: float = 0.0
+        self.last_bush_collision: bool = False
+
     #Save/load helper functions
     def _save_game(self):
         if self.game_manager:
@@ -186,10 +190,21 @@ class GameScene(Scene):
             return
         overlay = self.battle_overlay
         trainer = self.current_battle_trainer
+        
+        #Check if this was a bush battle (no trainer)
+        is_bush_battle = (trainer is None)
+        
         #Mark enemy as defeated & give coins
         if overlay.player_won and trainer is not None:
             trainer.defeated = True
             self._give_reward_coins(overlay.reward_coins)
+        
+        #Set bush encounter cooldown based on outcome
+        if is_bush_battle:
+            if overlay.player_won:
+                self.bush_encounter_cooldown = 20.0  # 20 seconds after win
+            elif overlay.player_ran:
+                self.bush_encounter_cooldown = 10.0  # 10 seconds after running away
         
         #Update bag and monsters_data
         for m in overlay.player_team:
@@ -249,6 +264,33 @@ class GameScene(Scene):
             if player_rect.colliderect(brect):
                 return True
         return False
+
+    def _try_bush_encounter(self, dt: float) -> None:
+        """Check for random bush encounters with cooldown management."""
+        import random
+        
+        #Decrement cooldown
+        if self.bush_encounter_cooldown > 0.0:
+            self.bush_encounter_cooldown -= dt
+        
+        #Check current bush collision state
+        in_bush_now = self._player_in_bush()
+        
+        #Detect entering bush (edge detection)
+        entering_bush = in_bush_now and not self.last_bush_collision
+        
+        #Update last collision state
+        self.last_bush_collision = in_bush_now
+        
+        #Try to trigger encounter only when entering bush and cooldown expired
+        if entering_bush and self.bush_encounter_cooldown <= 0.0:
+            #30% chance to trigger battle
+            if random.random() < 0.3:
+                self._start_bush_battle()
+                self.bush_encounter_cooldown = 20.0  # Will be overridden by _end_battle, but set as fallback
+            else:
+                #Failed to trigger, set 10 second cooldown
+                self.bush_encounter_cooldown = 10.0
 
     @override
     def enter(self) -> None:
@@ -453,8 +495,9 @@ class GameScene(Scene):
         if input_manager.key_pressed(pg.K_RETURN):
             if active_trainer is not None:
                 self._start_battle(active_trainer)
-            elif self._player_in_bush():
-                self._start_bush_battle()
+        
+        #Automatic bush encounter check (no manual trigger)
+        self._try_bush_encounter(dt)
             
     @override
     def draw(self, screen: pg.Surface):
