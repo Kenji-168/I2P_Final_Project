@@ -9,6 +9,12 @@ class Bag:
         self._monsters_data: List[Monster | Dict] = monsters_data or []
         self._items_data: List[dict] = items_data or []
         self._monster_bases = monster_bases
+        
+        # Gacha system
+        self.gacha_tokens: int = 0  # Number of gacha keys
+        self.artifacts: list[int] = []  # List of artifact IDs owned (1-6)
+        self.equipped_artifact: int | None = None  # Currently equipped artifact ID
+        self.first_gacha_visit: bool = True  # Track if player has visited waiter
 
     def update(self, dt: float):
         pass
@@ -64,7 +70,14 @@ class Bag:
             else:
                 monsters_out.append(m)
 
-        return {"player_monsters": monsters_out, "items": self._items_data}
+        return {
+            "player_monsters": monsters_out,
+            "items": self._items_data,
+            "gacha_tokens": self.gacha_tokens,
+            "artifacts": self.artifacts,
+            "equipped_artifact": self.equipped_artifact,
+            "first_gacha_visit": self.first_gacha_visit
+        }
 
     @classmethod
     def from_dict(cls, data: dict[str, object], monster_bases: dict[str, dict[str, Any]] | None = None) -> "Bag":
@@ -86,4 +99,11 @@ class Bag:
             mons = list(raw_mons)
 
         bag = cls(mons, list(raw_items), monster_bases=monster_bases)
+        
+        # Load gacha-related fields
+        bag.gacha_tokens = data.get("gacha_tokens", 0)
+        bag.artifacts = data.get("artifacts", [])
+        bag.equipped_artifact = data.get("equipped_artifact", None)
+        bag.first_gacha_visit = data.get("first_gacha_visit", True)
+        
         return bag

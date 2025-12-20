@@ -206,7 +206,11 @@ class GameScene(Scene):
         #Mark enemy as defeated & give coins
         if overlay.player_won and trainer is not None:
             trainer.defeated = True
-            self._give_reward_coins(overlay.reward_coins)
+            # Artifact 2: 3x coins from battles
+            reward_amount = overlay.reward_coins
+            if self.game_manager.bag and self.game_manager.bag.equipped_artifact == 2:
+                reward_amount *= 3
+            self._give_reward_coins(reward_amount)
         
         #Set bush encounter cooldown based on outcome
         if is_bush_battle:
@@ -292,7 +296,11 @@ class GameScene(Scene):
         self.last_bush_collision = in_bush_now
         
         #Try to trigger encounter only when entering bush and cooldown expired
-        if entering_bush and self.bush_encounter_cooldown <= 0.0:
+        # Artifact 5: Invisibility - no bush battles
+        has_invisibility = (self.game_manager.bag and 
+                           self.game_manager.bag.equipped_artifact == 5)
+        
+        if entering_bush and self.bush_encounter_cooldown <= 0.0 and not has_invisibility:
             #50% chance to trigger battle
             if random.random() < 0.5:
                 self._start_bush_battle()
@@ -483,6 +491,13 @@ class GameScene(Scene):
 
         #Player, Enemies & NPCs
         if self.game_manager.player:
+            # Artifact 6: 2x movement speed
+            original_speed = 4.0 * GameSettings.TILE_SIZE  # Original: 192
+            if self.game_manager.bag and self.game_manager.bag.equipped_artifact == 6:
+                self.game_manager.player.speed = original_speed * 2  # Double speed: 384
+            else:
+                self.game_manager.player.speed = original_speed  # Normal speed: 192
+            
             self.game_manager.player.update(dt)
         for enemy in self.game_manager.current_enemy_trainers:
             enemy.update(dt)
@@ -508,6 +523,12 @@ class GameScene(Scene):
                     self.hospital_overlay = HospitalOverlay(self.game_manager)
                     self.hospital_overlay.on_close = self._close_hospital
                     sound_manager.play_bgm("RBY 113 Pokemon Center.ogg")
+                break
+        
+        #Gacha (Waiter NPC)
+        for npc in self.game_manager.current_npcs:
+            if npc.npc_name == "waiter" and npc.detected and input_manager.key_pressed(pg.K_RETURN):
+                scene_manager.change_scene("gacha")
                 break
         
         #Enemy trainer battle detection & trigger

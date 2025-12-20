@@ -231,6 +231,21 @@ class BattleOverlay(OverlayBase):
                                 atk_pot_mult: float, def_pot_mult: float) -> tuple[int, int, int, int]:
         atk_value = int(attacker.get("attack", 10))
         def_value = int(defender.get("defense", 0))
+        
+        # Apply artifact effects
+        bag = self.bag
+        if bag and bag.equipped_artifact:
+            # Artifact 3: +25% ATK to all player monsters
+            if bag.equipped_artifact == 3:
+                # Check if attacker is a player monster
+                if attacker in self.player_team:
+                    atk_value = int(atk_value * 1.25)
+            
+            # Artifact 1: +25% DEF to all player monsters
+            if bag.equipped_artifact == 1:
+                # Check if defender is a player monster
+                if defender in self.player_team:
+                    def_value = int(def_value * 1.25)
 
         atk_type = str(attacker.get("type", "normal"))
         def_type = str(defender.get("type", "normal"))
@@ -383,6 +398,16 @@ class BattleOverlay(OverlayBase):
         self.attack_is_player = False
         self.attack_animation_active = True
         self.attack_animation_timer = self.attack_animation_duration
+
+        # Artifact 4: 5% HP regen per turn for active player monster
+        if self.bag and self.bag.equipped_artifact == 4:
+            if player_mon and player_mon.get("hp", 0) > 0:
+                max_hp = player_mon.get("max_hp", 0)
+                if max_hp > 0:
+                    regen_amount = int(max_hp * 0.05)
+                    if regen_amount > 0:
+                        current_hp = player_mon.get("hp", 0)
+                        player_mon["hp"] = min(max_hp, current_hp + regen_amount)
 
         self._switch_if_dead()
         self._battle_is_over()
@@ -1018,7 +1043,11 @@ class BattleOverlay(OverlayBase):
         self.post_message_lines.clear()
 
         if self.player_won:
-            self.post_message_lines.append(f"Reward: Coins x{self.reward_coins}")
+            # Artifact 2: 3x coins from battles
+            reward_amount = self.reward_coins
+            if self.bag and self.bag.equipped_artifact == 2:
+                reward_amount *= 3
+            self.post_message_lines.append(f"Reward: Coins x{reward_amount}")
         elif self.player_ran:
             self.post_message_lines.append("You ran away from the battle.")
         else:

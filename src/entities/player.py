@@ -80,7 +80,19 @@ class Player(Entity):
 
     @override
     def draw(self, screen: pg.Surface, camera: PositionCamera) -> None:
-        super().draw(screen, camera)
+        # Artifact 5: Dim sprite when invisible
+        bag = self.game_manager.bag
+        if bag and bag.equipped_artifact == 5:
+            # Temporarily set alpha on animation sprite
+            if hasattr(self.animation, 'current_sprite') and self.animation.current_sprite:
+                original_alpha = self.animation.current_sprite.get_alpha()
+                self.animation.current_sprite.set_alpha(128)  # 50% transparency
+                super().draw(screen, camera)
+                self.animation.current_sprite.set_alpha(original_alpha if original_alpha else 255)
+            else:
+                super().draw(screen, camera)
+        else:
+            super().draw(screen, camera)
         
     @override
     def to_dict(self) -> dict[str, object]:

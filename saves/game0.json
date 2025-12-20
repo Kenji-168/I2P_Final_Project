@@ -46,7 +46,11 @@
                        {"x": 12, "y": 14, "destination": "map1.tmx"},
                        {"x": 13, "y": 14, "destination": "map1.tmx"}],
           "enemy_trainers": [],
-          "npc_characters": [],
+          "npc_characters": [{"x": 9, "y": 10, 
+                              "classification": "stationary", 
+                              "facing": "RIGHT", "max_tiles": 2, 
+                              "sprite_path": "character/ow8.png",
+                              "npc_name": "waiter"}],
           "player": [{"from": "map1.tmx", "pos": {"x": 12, "y": 13}}]
          },
          {"path": "map2.tmx",

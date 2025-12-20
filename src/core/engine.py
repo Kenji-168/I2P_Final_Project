@@ -6,6 +6,7 @@ from .services import scene_manager, input_manager
 from src.scenes.menu_scene import MenuScene
 from src.scenes.game_scene import GameScene
 from src.scenes.setting_scene import SettingScene
+from src.scenes.gacha_scene import GachaScene
 
 class Engine:
 
@@ -25,8 +26,10 @@ class Engine:
         pg.display.set_caption(GameSettings.TITLE)
 
         scene_manager.register_scene("menu", MenuScene())
-        scene_manager.register_scene("game", GameScene())
+        game_scene = GameScene()
+        scene_manager.register_scene("game", game_scene)
         scene_manager.register_scene("settings", SettingScene())
+        scene_manager.register_scene("gacha", GachaScene(game_scene.game_manager))
 
         scene_manager.change_scene("menu")
 

@@ -146,7 +146,13 @@ class NPCCharacter(Entity):
             px = int(player.position.x)
             py = int(player.position.y)
             player_rect = pygame.Rect(px, py, tile, tile)
-        self.detected = los_rect.colliderect(player_rect)
+        
+        # Artifact 5: Invisibility - no entity detection
+        bag = self.game_manager.bag
+        if bag and bag.equipped_artifact == 5:
+            self.detected = False
+        else:
+            self.detected = los_rect.colliderect(player_rect)
 
     @classmethod
     @override

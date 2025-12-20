@@ -17,6 +17,42 @@ class BackpackOverlay(OverlayBase):
 
         #Cache for monster & item sprites
         self._sprite_cache: dict[tuple[str, tuple[int, int]], pg.Surface] = {}
+        
+        # View mode: "normal" or "artifact"
+        self.view_mode = "normal"
+        
+        # Artifact button (top right, below X button)
+        artifact_btn_size = 45
+        artifact_btn_x = self.banner_rect.right - artifact_btn_size - 30
+        artifact_btn_y = self.banner_rect.top + 60  # Moved up by 20px (was 80)
+        normal_img = "UI/raw/UI_Flat_Button01a_4.png"
+        hover_img = "UI/raw/UI_Flat_Button01a_2.png"
+        self.button_artifact = Button(normal_img, hover_img, artifact_btn_x, artifact_btn_y,
+                                      artifact_btn_size, artifact_btn_size, self._toggle_artifact_view)
+        
+        # Load artifact images
+        self.artifact_images: dict[int, pg.Surface] = {}
+        for i in range(1, 7):
+            try:
+                img = pg.image.load(f"assets/images/ingame_ui/artifact_{i}.jpeg").convert()
+                self.artifact_images[i] = pg.transform.scale(img, (80, 80))
+            except Exception:
+                placeholder = pg.Surface((80, 80))
+                placeholder.fill((100, 100, 100))
+                self.artifact_images[i] = placeholder
+        
+        # Artifact names and descriptions
+        self.artifact_info = {
+            1: ("Defense Artifact", "+25% DEF to all monsters"),
+            2: ("Reward Artifact", "3x coins from battles"),
+            3: ("Attack Artifact", "+25% ATK to all monsters"),
+            4: ("Regen Artifact", "5% HP regen per turn"),
+            5: ("Invisibility Artifact", "No entity detection"),
+            6: ("Speed Artifact", "2x movement speed")
+        }
+        
+        # Track mouse click for artifact selection
+        self._prev_artifact_click = False
 
         #Smaller font:
         try:
@@ -123,20 +159,83 @@ class BackpackOverlay(OverlayBase):
     def _prev_page(self):
         if self.page_index > 0:
             self.page_index -= 1
+    
+    def _toggle_artifact_view(self) -> None:
+        """Toggle between normal and artifact view."""
+        if self.view_mode == "normal":
+            self.view_mode = "artifact"
+        else:
+            self.view_mode = "normal"
+    
+    def _update_artifact_selection(self) -> None:
+        """Handle clicking on artifacts to equip them."""
+        bag = self.game_manager.bag
+        if not bag:
+            return
+        
+        left_click = pg.mouse.get_pressed()[0]
+        
+        if left_click and not self._prev_artifact_click:
+            mx, my = pg.mouse.get_pos()
+            
+            # Check if clicking on artifact grid
+            grid_start_x = self.banner_rect.left + 200
+            grid_start_y = self.banner_rect.bottom - 140  # Match new position
+            grid_spacing = 110
+            
+            for i, artifact_id in enumerate(bag.artifacts):
+                row = i // 3
+                col = i % 3
+                x = grid_start_x + col * grid_spacing
+                y = grid_start_y + row * grid_spacing
+                
+                artifact_rect = pg.Rect(x - 5, y - 5, 90, 90)
+                if artifact_rect.collidepoint(mx, my):
+                    # Equip this artifact
+                    bag.equipped_artifact = artifact_id
+                    break
+        
+        self._prev_artifact_click = left_click
 
 
     @override
     def update(self, dt: float) -> None:
         #X button
         super().update(dt)
-        #Page buttons
-        self.button_prev.update(dt)
-        self.button_next.update(dt)
+        
+        # Artifact button
+        self.button_artifact.update(dt)
+        
+        if self.view_mode == "normal":
+            #Page buttons
+            self.button_prev.update(dt)
+            self.button_next.update(dt)
+        elif self.view_mode == "artifact":
+            # Handle artifact selection clicks
+            self._update_artifact_selection()
 
     @override
     def draw(self, screen: pg.Surface) -> None:
         #Dim + banner + X button
         super().draw(screen)
+        
+        # Draw artifact button
+        self.button_artifact.draw(screen)
+        
+        # Button label
+        artifact_label = "ART"
+        label_surf = self.small_font.render(artifact_label, True, (24, 24, 24))
+        label_x = self.button_artifact.hitbox.centerx - label_surf.get_width() // 2
+        label_y = self.button_artifact.hitbox.centery - label_surf.get_height() // 2
+        screen.blit(label_surf, (label_x, label_y))
+        
+        if self.view_mode == "artifact":
+            self._draw_artifact_view(screen)
+        else:
+            self._draw_normal_view(screen)
+    
+    def _draw_normal_view(self, screen: pg.Surface) -> None:
+        """Draw the normal backpack view with monsters and items."""
 
         #Basic layout
         left_x  = self.banner_rect.left + 30
@@ -308,3 +407,92 @@ class BackpackOverlay(OverlayBase):
         tx = screen.get_width() // 2 - int(txt_surf.get_width() / (1.2))
         ty = self.button_prev.hitbox.top - txt_surf.get_height() - 3
         screen.blit(txt_surf, (tx, ty))
+    
+    def _draw_artifact_view(self, screen: pg.Surface) -> None:
+        """Draw the artifact view showing equipped artifact and owned artifacts."""
+        bag = self.game_manager.bag
+        if not bag:
+            return
+        
+        # Title
+        title_text = "ARTIFACTS"
+        title_surf = self.heading_font.render(title_text, True, (24, 24, 24))
+        title_x = self.banner_rect.left + 30
+        title_y = self.banner_rect.top + 30
+        screen.blit(title_surf, (title_x, title_y))
+        
+        # Equipped artifact display (left side)
+        equipped_y = title_y + title_surf.get_height() + 20
+        
+        if bag.equipped_artifact:
+            # Frame for equipped artifact
+            frame_size = 120
+            frame_x = self.banner_rect.left + 40
+            frame_y = equipped_y
+            frame_rect = pg.Rect(frame_x, frame_y, frame_size, frame_size)
+            pg.draw.rect(screen, (255, 215, 0), frame_rect, 5, border_radius=8)  # Gold frame
+            
+            # Artifact image
+            artifact_img = self.artifact_images.get(bag.equipped_artifact)
+            if artifact_img:
+                img_scaled = pg.transform.scale(artifact_img, (110, 110))
+                img_x = frame_x + 5
+                img_y = frame_y + 5
+                screen.blit(img_scaled, (img_x, img_y))
+            
+            # Artifact info (right of frame)
+            info_x = frame_x + frame_size + 20
+            info_y = frame_y + 10
+            
+            artifact_name, artifact_desc = self.artifact_info.get(bag.equipped_artifact, ("Unknown", ""))
+            
+            # Name
+            name_surf = self.section_font.render(artifact_name, True, (24, 24, 24))
+            screen.blit(name_surf, (info_x, info_y))
+            
+            # Description
+            desc_surf = self.small_font.render(artifact_desc, True, (60, 60, 60))
+            screen.blit(desc_surf, (info_x, info_y + 25))
+            
+            # "EQUIPPED" label
+            equipped_label = self.small_font.render("EQUIPPED", True, (0, 150, 0))
+            screen.blit(equipped_label, (info_x, info_y + 50))
+        else:
+            # No artifact equipped
+            no_artifact_text = "No artifact equipped"
+            no_artifact_surf = self.section_font.render(no_artifact_text, True, (100, 100, 100))
+            screen.blit(no_artifact_surf, (self.banner_rect.left + 40, equipped_y))
+        
+        # Owned artifacts grid (bottom)
+        if bag.artifacts:
+            grid_title = "Owned Artifacts (click to equip):"
+            grid_title_surf = self.section_font.render(grid_title, True, (24, 24, 24))
+            grid_title_y = self.banner_rect.bottom - 180  # Position near bottom
+            screen.blit(grid_title_surf, (self.banner_rect.left + 40, grid_title_y))
+            
+            grid_start_x = self.banner_rect.left + 200
+            grid_start_y = self.banner_rect.bottom - 140  # Position at bottom
+            grid_spacing = 110
+            
+            for i, artifact_id in enumerate(bag.artifacts):
+                row = i // 3
+                col = i % 3
+                x = grid_start_x + col * grid_spacing
+                y = grid_start_y + row * grid_spacing
+                
+                # Frame
+                is_equipped = (artifact_id == bag.equipped_artifact)
+                frame_color = (255, 215, 0) if is_equipped else (255, 255, 255)
+                frame_width = 4 if is_equipped else 2
+                frame_rect = pg.Rect(x - 5, y - 5, 90, 90)
+                pg.draw.rect(screen, frame_color, frame_rect, frame_width)
+                
+                # Artifact image
+                artifact_img = self.artifact_images.get(artifact_id)
+                if artifact_img:
+                    screen.blit(artifact_img, (x, y))
+        else:
+            # No artifacts owned
+            no_artifacts_text = "No artifacts owned yet"
+            no_artifacts_surf = self.section_font.render(no_artifacts_text, True, (100, 100, 100))
+            screen.blit(no_artifacts_surf, (self.banner_rect.left + 40, equipped_y + 140))

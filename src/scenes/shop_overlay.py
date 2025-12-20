@@ -1,4 +1,5 @@
 import pygame as pg
+import random
 from typing import override, TYPE_CHECKING
 
 from src.scenes.overlay_base import OverlayBase
@@ -26,6 +27,32 @@ class ShopOverlay(OverlayBase):
         self._prev_left_click: bool = False
         self.warning_text: str = ""
         self.warning_timer: float = 0.0
+        
+        # Gacha state (integrated directly)
+        self.gacha_state = "idle"  # idle, animating, result
+        self.animation_timer = 0.0
+        self.animation_cycle = 0
+        self.current_highlight_index = 0
+        self.animation_speed = 0.15
+        self.result_artifact_id: int | None = None
+        
+        # Load artifact images for gacha
+        self.artifact_images: dict[int, pg.Surface] = {}
+        for i in range(1, 7):
+            try:
+                img = pg.image.load(f"assets/images/ingame_ui/artifact_{i}.jpeg").convert()
+                self.artifact_images[i] = pg.transform.scale(img, (80, 80))
+            except Exception:
+                placeholder = pg.Surface((80, 80))
+                placeholder.fill((100, 100, 100))
+                self.artifact_images[i] = placeholder
+        
+        # Load gacha token sprite
+        try:
+            self.token_sprite = pg.image.load("assets/images/ingame_ui/gacha_token.png").convert_alpha()
+            self.token_sprite = pg.transform.scale(self.token_sprite, (24, 24))
+        except Exception:
+            self.token_sprite = None
         #Items - Buy
         self.buy_rows: list[dict] = []
         self.total_cost: int = 0
@@ -63,6 +90,9 @@ class ShopOverlay(OverlayBase):
                                          confirm_w, confirm_h, lambda: self._confirm_action("buy_items"))
         self.button_confirm_sell = Button(normal_img, hover_img, confirm_x, confirm_y,
                                                 confirm_w, confirm_h, lambda: self._confirm_action(self._current_context()))
+        # Gacha confirm button
+        self.button_confirm_gacha = Button(normal_img, hover_img, confirm_x, confirm_y,
+                                          confirm_w, confirm_h, lambda: self._start_gacha())
         #Sell submenu buttons
         sub_w, sub_h = 120, 53
         sub_x = self.banner_rect.centerx - sub_w // 2
@@ -433,7 +463,57 @@ class ShopOverlay(OverlayBase):
         self._build_monster_rows()
 
     def _handle_gacha(self) -> None:
-        self.mode = "menu"
+        """Switch to gacha mode."""
+        self.mode = "gacha"
+        self.gacha_state = "idle"
+    
+    def _start_gacha(self) -> None:
+        """Start the gacha animation if player has tokens."""
+        bag = self.game_manager.bag
+        if not bag or bag.gacha_tokens <= 0:
+            return
+        
+        if self.gacha_state != "idle":
+            return
+        
+        # Deduct token
+        bag.gacha_tokens -= 1
+        
+        # Determine which artifact to give (random from unobtained)
+        available_artifacts = [i for i in range(1, 7) if i not in bag.artifacts]
+        
+        if not available_artifacts:
+            # All artifacts obtained
+            self.result_artifact_id = random.randint(1, 6)
+        else:
+            self.result_artifact_id = random.choice(available_artifacts)
+            bag.artifacts.append(self.result_artifact_id)
+            # Auto-equip first artifact
+            if bag.equipped_artifact is None:
+                bag.equipped_artifact = self.result_artifact_id
+        
+        # Start animation
+        self.gacha_state = "animating"
+        self.animation_timer = 0.0
+        self.animation_cycle = 0
+        self.current_highlight_index = 0
+    
+    def _update_gacha_animation(self, dt: float) -> None:
+        """Update gacha animation - cycle through artifacts 3 times."""
+        self.animation_timer += dt
+        
+        if self.animation_timer >= self.animation_speed:
+            self.animation_timer = 0.0
+            self.current_highlight_index += 1
+            
+            # Check if we completed a full cycle (6 artifacts)
+            if self.current_highlight_index >= 6:
+                self.current_highlight_index = 0
+                self.animation_cycle += 1
+                
+                # After 3 complete cycles, show result
+                if self.animation_cycle >= 3:
+                    self.gacha_state = "result"
 
 
     #Update functions
@@ -518,6 +598,18 @@ class ShopOverlay(OverlayBase):
 
         elif self.mode == "sell_monsters":
             self._update_sell_monsters(dt)
+        
+        elif self.mode == "gacha":
+            if self.gacha_state == "idle":
+                self.button_confirm_gacha.update(dt)
+            elif self.gacha_state == "animating":
+                self._update_gacha_animation(dt)
+            elif self.gacha_state == "result":
+                # Wait for ENTER to return to idle
+                from src.core.services import input_manager
+                if input_manager.key_pressed(pg.K_RETURN):
+                    self.gacha_state = "idle"
+                    self.result_artifact_id = None
 
         # Warning timer
         if self.warning_timer > 0:
@@ -776,3 +868,99 @@ class ShopOverlay(OverlayBase):
             self._draw_items_list(screen, "sell_items")
         elif self.mode == "sell_monsters":
             self._draw_monsters_list(screen)
+        elif self.mode == "gacha":
+            if self.gacha_state == "result":
+                self._draw_gacha_result(screen)
+            else:
+                self._draw_gacha_grid(screen)
+    
+    def _draw_gacha_grid(self, screen: pg.Surface) -> None:
+        """Draw the main gacha interface with artifact grid."""
+        # Title already drawn by main draw method
+        
+        # Draw artifact grid (3x2)
+        grid_start_y = self.banner_rect.top + 80
+        grid_spacing_x = 110
+        grid_spacing_y = 110
+        grid_start_x = self.banner_rect.centerx - (grid_spacing_x * 3) // 2 + 55
+        
+        for i in range(6):
+            artifact_id = i + 1
+            row = i // 3
+            col = i % 3
+            
+            x = grid_start_x + col * grid_spacing_x
+            y = grid_start_y + row * grid_spacing_y
+            
+            # Draw frame
+            frame_rect = pg.Rect(x - 5, y - 5, 90, 90)
+            pg.draw.rect(screen, (255, 255, 255), frame_rect, 3)
+            
+            # Get artifact image
+            artifact_img = self.artifact_images.get(artifact_id)
+            if artifact_img:
+                # Determine if this artifact should be highlighted
+                is_highlighted = (self.gacha_state == "animating" and i == self.current_highlight_index)
+                
+                if is_highlighted:
+                    screen.blit(artifact_img, (x, y))
+                else:
+                    dimmed = artifact_img.copy()
+                    dimmed.set_alpha(80)
+                    screen.blit(dimmed, (x, y))
+        
+        # Draw key counter (bottom left)
+        bag = self.game_manager.bag
+        token_count = bag.gacha_tokens if bag else 0
+        
+        counter_x = self.banner_rect.left + 30
+        counter_y = self.banner_rect.bottom - 40
+        
+        if self.token_sprite:
+            screen.blit(self.token_sprite, (counter_x, counter_y))
+            counter_x += 30
+        
+        keys_text = f"KEYS: {token_count}"
+        keys_surf = self.text_font.render(keys_text, True, (24, 24, 24))
+        screen.blit(keys_surf, (counter_x, counter_y))
+        
+        # Draw confirm button
+        if self.gacha_state == "idle":
+            self.button_confirm_gacha.draw(screen)
+            label_text = "CONFIRM" if token_count > 0 else "NO KEYS"
+            label_color = (24, 24, 24) if token_count > 0 else (150, 150, 150)
+            label_surf = self.text_font.render(label_text, True, label_color)
+            label_x = self.button_confirm_gacha.hitbox.centerx - label_surf.get_width() // 2
+            label_y = self.button_confirm_gacha.hitbox.centery - label_surf.get_height() // 2
+            screen.blit(label_surf, (label_x, label_y))
+    
+    def _draw_gacha_result(self, screen: pg.Surface) -> None:
+        """Draw the result screen showing obtained artifact."""
+        if self.result_artifact_id is None:
+            return
+        
+        artifact_img = self.artifact_images.get(self.result_artifact_id)
+        if artifact_img:
+            large_artifact = pg.transform.scale(artifact_img, (160, 160))
+            artifact_rect = large_artifact.get_rect()
+            artifact_rect.centerx = self.banner_rect.centerx
+            artifact_rect.centery = self.banner_rect.centery - 30
+            screen.blit(large_artifact, artifact_rect)
+        
+        artifact_names = {
+            1: "Defense Artifact", 2: "Reward Artifact", 3: "Attack Artifact",
+            4: "Regeneration Artifact", 5: "Invisibility Artifact", 6: "Speed Artifact"
+        }
+        
+        artifact_name = artifact_names.get(self.result_artifact_id, "Unknown Artifact")
+        message = f"You have received {artifact_name}!"
+        message_surf = self.text_font.render(message, True, (24, 24, 24))
+        message_x = self.banner_rect.centerx - message_surf.get_width() // 2
+        message_y = self.banner_rect.centery + 100
+        screen.blit(message_surf, (message_x, message_y))
+        
+        hint_text = "Press ENTER to continue"
+        hint_surf = self.small_font.render(hint_text, True, (80, 80, 80))
+        hint_x = self.banner_rect.centerx - hint_surf.get_width() // 2
+        hint_y = self.banner_rect.bottom - hint_surf.get_height() - 30
+        screen.blit(hint_surf, (hint_x, hint_y))
