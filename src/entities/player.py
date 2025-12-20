@@ -83,21 +83,20 @@ class Player(Entity):
         # Artifact 5: Dim sprite when invisible
         bag = self.game_manager.bag
         if bag and bag.equipped_artifact == 5:
-            # Get the current frame from animation
-            if hasattr(self.animation, 'current_sprite') and self.animation.current_sprite:
-                # Create a semi-transparent copy
-                temp_surface = self.animation.current_sprite.copy()
-                temp_surface.set_alpha(128)  # 50% transparency
-                
-                # Get position from animation
-                pos = camera.transform(self.animation.position)
-                screen.blit(temp_surface, pos)
-                
-                # Draw hitbox if needed
-                if GameSettings.DRAW_HITBOXES:
-                    self.animation.draw_hitbox(screen, camera)
-            else:
-                super().draw(screen, camera)
+            # Manually draw the animation with transparency
+            frames = self.animation.animations[self.animation.cur_row]
+            idx = int((self.animation.accumulator / self.animation.loop) * self.animation.n_keyframes)
+            
+            # Create a copy of the frame with alpha
+            frame = frames[idx].copy()
+            frame.set_alpha(128)  # 50% transparency
+            
+            # Draw the transparent frame
+            screen.blit(frame, camera.transform_rect(self.animation.rect))
+            
+            # Draw hitbox if needed
+            if GameSettings.DRAW_HITBOXES:
+                self.animation.draw_hitbox(screen, camera)
         else:
             super().draw(screen, camera)
         
