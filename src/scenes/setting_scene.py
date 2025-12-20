@@ -333,7 +333,7 @@ class SettingScene(OverlayBase):
         screen.blit(hitbox_label_shadow, (hitbox_label_x + 1, hitbox_label_y + 1))
         screen.blit(hitbox_label, (hitbox_label_x, hitbox_label_y))
         
-        hitbox_toggle_img = self.toggle_off_img if self.show_hitbox else self.toggle_on_img
+        hitbox_toggle_img = self.toggle_on_img if self.show_hitbox else self.toggle_off_img
         screen.blit(hitbox_toggle_img, self.hitbox_toggle_rect)
 
         #Back button message

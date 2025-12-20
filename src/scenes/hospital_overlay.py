@@ -277,11 +277,10 @@ class HospitalOverlay(OverlayBase):
         if not self.show_confirmation:
             self._update_monster_selection(dt)
         else:
-            #Wait for ENTER key to close confirmation
+            #Wait for ENTER key to close confirmation and exit overlay
             if input_manager.key_pressed(pg.K_RETURN):
-                #Rebuild rows and return to selection
-                self._build_monster_rows()
-                self.show_confirmation = False
+                if self.on_close:
+                    self.on_close()
 
     #Draw
     def _draw_monster_selection(self, screen: pg.Surface) -> None:

@@ -947,16 +947,16 @@ class BattleOverlay(OverlayBase):
                                          self.banner_height // 2 + 90)
                     screen.blit(attack_sprite, attack_rect)
                     
-                    # Damage number to enemy's left (red)
+                    #Damage number to enemy's left (red)
                     damage_text = str(self.attack_damage)
                     damage_surf = self.title_font.render(damage_text, True, (255, 50, 50))
                     damage_x = GameSettings.SCREEN_WIDTH - 270 - 180
                     damage_y = self.banner_height // 2 + 70
                     screen.blit(damage_surf, (damage_x, damage_y))
             else:
-                # Enemy attacking player: show attack sprite on player and damage to player's right
+                #Enemy attacking player: show attack sprite on player and damage to player's right
                 if player_mon is not None:
-                    # Attack sprite overlay on player (increased by 20%: 96 * 1.2 = 115)
+                    #Attack sprite overlay on player (increased by 20%: 96 * 1.2 = 115)
                     attack_sprite = pg.transform.scale(self.attack_sprite_sheet, (115, 115))
                     attack_rect = attack_sprite.get_rect()
                     attack_rect.center = (300 + 96, 
