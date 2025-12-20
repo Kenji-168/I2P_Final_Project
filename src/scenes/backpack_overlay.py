@@ -83,7 +83,12 @@ class BackpackOverlay(OverlayBase):
         else:
             src_rect = pg.Rect(0, 0, half_w, sheet_h)
         cropped = sheet.subsurface(src_rect).copy()
-        img = pg.transform.smoothscale(cropped, size)
+        # Use scale for upscaling, smoothscale for downscaling
+        original_size = (half_w, sheet_h)
+        if size[0] >= original_size[0] and size[1] >= original_size[1]:
+            img = pg.transform.scale(cropped, size)  # Upscaling
+        else:
+            img = pg.transform.smoothscale(cropped, size)  # Downscaling
         self._sprite_cache[key] = img
         return img
     

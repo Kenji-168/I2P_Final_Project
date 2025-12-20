@@ -12,6 +12,7 @@ from src.scenes.backpack_overlay import BackpackOverlay
 from src.scenes.shop_overlay import ShopOverlay
 from src.scenes.battle_overlay import BattleOverlay
 from src.scenes.bush_overlay import BushOverlay
+from src.scenes.hospital_overlay import HospitalOverlay
 from src.interface.minimap import Minimap
 from src.scenes.minimap_overlay import MinimapOverlay
 from src.interface.autonav import AutoNav 
@@ -53,6 +54,9 @@ class GameScene(Scene):
         
         #Shop overlay
         self.shop_overlay: ShopOverlay | None = None
+        
+        #Hospital overlay
+        self.hospital_overlay: HospitalOverlay | None = None
 
         #Minimap HUD + overlay
         mini_w, mini_h = 135, 90
@@ -141,6 +145,11 @@ class GameScene(Scene):
     #Shop Overlay Close
     def _close_shop(self):
         self.shop_overlay = None
+        sound_manager.play_bgm("RBY 103 Pallet Town.ogg")
+    
+    #Hospital Overlay Close
+    def _close_hospital(self):
+        self.hospital_overlay = None
         sound_manager.play_bgm("RBY 103 Pallet Town.ogg")
 
     #Minimap Overlay close
@@ -284,13 +293,13 @@ class GameScene(Scene):
         
         #Try to trigger encounter only when entering bush and cooldown expired
         if entering_bush and self.bush_encounter_cooldown <= 0.0:
-            #30% chance to trigger battle
-            if random.random() < 0.3:
+            #50% chance to trigger battle
+            if random.random() < 0.5:
                 self._start_bush_battle()
                 self.bush_encounter_cooldown = 20.0  # Will be overridden by _end_battle, but set as fallback
             else:
-                #Failed to trigger, set 10 second cooldown
-                self.bush_encounter_cooldown = 10.0
+                #Failed to trigger, set 5 second cooldown
+                self.bush_encounter_cooldown = 5.0
 
     @override
     def enter(self) -> None:
@@ -400,7 +409,7 @@ class GameScene(Scene):
             except Exception:
                 pass
         
-        #Battle, shop, minimap, autonav overlays
+        #Battle, shop, hospital, minimap, autonav overlays
         if self.battle_overlay is not None:
             self.battle_overlay.update(dt)
             return
@@ -409,6 +418,12 @@ class GameScene(Scene):
                 self._close_shop()
                 return
             self.shop_overlay.update(dt)
+            return
+        if self.hospital_overlay is not None:
+            if input_manager.key_pressed(pg.K_ESCAPE):
+                self._close_hospital()
+                return
+            self.hospital_overlay.update(dt)
             return
         if self.minimap_overlay is not None:
             if input_manager.key_pressed(pg.K_ESCAPE):
@@ -486,6 +501,15 @@ class GameScene(Scene):
                     sound_manager.play_bgm("RBY 113 Pokemon Center.ogg")
                 break
         
+        #Hospital
+        for npc in self.game_manager.current_npcs:
+            if npc.npc_name == "nurse" and npc.detected and input_manager.key_pressed(pg.K_RETURN):
+                if self.hospital_overlay is None:
+                    self.hospital_overlay = HospitalOverlay(self.game_manager)
+                    self.hospital_overlay.on_close = self._close_hospital
+                    sound_manager.play_bgm("RBY 113 Pokemon Center.ogg")
+                break
+        
         #Enemy trainer battle detection & trigger
         active_trainer = None
         for enemy in self.game_manager.current_enemy_trainers:
@@ -542,11 +566,13 @@ class GameScene(Scene):
         elif self.backpack_visible:
             self.backpack_overlay.draw(screen)
         
-        #battle / shop / minimap / autonav / chat overlay ALWAYS on top if present
+        #battle / shop / hospital / minimap / autonav / chat overlay ALWAYS on top if present
         if self.battle_overlay is not None:
             self.battle_overlay.draw(screen)
         if self.shop_overlay is not None:
             self.shop_overlay.draw(screen)
+        if self.hospital_overlay is not None:
+            self.hospital_overlay.draw(screen)
         if self.minimap_overlay is not None:
             self.minimap_overlay.draw(screen)
         if self.autonav_overlay is not None:

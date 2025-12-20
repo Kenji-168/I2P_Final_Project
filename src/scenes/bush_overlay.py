@@ -15,6 +15,7 @@ class BushOverlay(BattleOverlay):
         self.captured_monster: dict | None = enemy_monster
         self.capture_prompt_visible = False
         self.capture_error_visible = False
+        self.capture_confirmation_visible = False  # New state for capture confirmation
 
         #Buttons Y/N
         btn_w, btn_h = 105, 45
@@ -35,6 +36,9 @@ class BushOverlay(BattleOverlay):
 
             self.player_won = True
             self.player_ran = False
+            
+            # Play victory sound
+            sound_manager.play_sound("RBY 108 Victory! (Trainer).ogg")
             
             # Apply progression (XP, Level Up, Evolution)
             self._apply_post_battle_progression()
@@ -82,7 +86,6 @@ class BushOverlay(BattleOverlay):
             return
 
         #Capture wild monster
-        sound_manager.play_bgm("RBY 119 Captured a Pokemon!.ogg")
         pokeball_item["count"] -= 1
         mon = dict(self.captured_monster)
         max_hp = mon.get("max_hp", mon.get("hp", 0))
@@ -90,9 +93,16 @@ class BushOverlay(BattleOverlay):
         
         self.bag._monsters_data.append(mon)
         self.player_team.append(mon)
-
-        if self.on_finish:
-            self.on_finish()
+        
+        # Hide capture prompt and show confirmation
+        self.capture_prompt_visible = False
+        self.capture_confirmation_visible = True
+        
+        # Play capture music (non-looping, replaces BGM)
+        if sound_manager.current_bgm:
+            sound_manager.current_bgm.stop()
+            sound_manager.current_bgm = None
+        sound_manager.play_sound("RBY 119 Captured a Pokemon!.ogg")
 
     def _handle_capture_no(self) -> None:
         if self.on_finish:
@@ -148,6 +158,12 @@ class BushOverlay(BattleOverlay):
                          self.post_message_lines.extend(self.level_up_lines)
                      self.post_message_lines.append("Capture monster? (Y/N)")
 
+            if self.capture_confirmation_visible:
+                # Wait for ENTER to close confirmation and finish
+                if input_manager.key_pressed(pg.K_RETURN):
+                    if self.on_finish:
+                        self.on_finish()
+                return
             if self.capture_prompt_visible:
                 self.button_yes.update(dt)
                 self.button_no.update(dt)
@@ -184,7 +200,13 @@ class BushOverlay(BattleOverlay):
         rect.center = (GameSettings.SCREEN_WIDTH // 2, GameSettings.SCREEN_HEIGHT // 2)
         screen.blit(banner_big, rect)
 
-        #Text lines
+        # Check if showing capture confirmation first
+        if self.capture_confirmation_visible:
+            # Draw capture confirmation screen
+            self._draw_capture_confirmation(screen, rect)
+            return
+
+        #Text lines (only if not showing confirmation)
         y = rect.top + 35
         for line in self.post_message_lines:
             text_surf = self.text_font.render(line, True, (24, 24, 24))
@@ -216,3 +238,50 @@ class BushOverlay(BattleOverlay):
             return
         elif self.capture_error_visible:
             return
+    
+    def _draw_capture_confirmation(self, screen: pg.Surface, banner_rect: pg.Rect) -> None:
+        """Draw the capture confirmation screen with monster sprite and success message."""
+        # Get monster sprite
+        mon = self.captured_monster
+        if mon:
+            sprite_path = mon.get("sprite_path")
+            if sprite_path:
+                # Load and display monster sprite
+                full_path = sprite_path if sprite_path.startswith("assets/") else f"assets/images/{sprite_path}"
+                try:
+                    sheet = pg.image.load(full_path).convert_alpha()
+                    sheet_w, sheet_h = sheet.get_width(), sheet.get_height()
+                    half_w = sheet_w // 2 if sheet_w >= 2 else sheet_w
+                    # Use front sprite
+                    src_rect = pg.Rect(0, 0, half_w, sheet_h)
+                    cropped = sheet.subsurface(src_rect).copy()
+                    # Scale to 3x larger size (288x288)
+                    original_size = (half_w, sheet_h)
+                    target_size = (288, 288)
+                    if target_size[0] >= original_size[0] and target_size[1] >= original_size[1]:
+                        sprite = pg.transform.scale(cropped, target_size)  # Upscaling
+                    else:
+                        sprite = pg.transform.smoothscale(cropped, target_size)  # Downscaling
+                    
+                    # Position sprite closer to center (moved down from top)
+                    sprite_rect = sprite.get_rect()
+                    sprite_rect.centerx = banner_rect.centerx
+                    sprite_rect.centery = banner_rect.centery - 60  # Closer to center
+                    screen.blit(sprite, sprite_rect)
+                except Exception:
+                    pass
+        
+        # Success message below sprite (between sprite and hint)
+        monster_name = mon.get("name", "Monster") if mon else "Monster"
+        success_text = f"Wild {monster_name} is successfully captured!"
+        success_surf = self.text_font.render(success_text, True, (24, 24, 24))
+        success_x = banner_rect.centerx - success_surf.get_width() // 2
+        success_y = banner_rect.centery + 100  # Below the sprite
+        screen.blit(success_surf, (success_x, success_y))
+        
+        # Hint at bottom
+        hint_text = "Press ENTER to continue"
+        hint_surf = self.small_font.render(hint_text, True, (80, 80, 80))
+        hint_x = banner_rect.centerx - hint_surf.get_width() // 2
+        hint_y = banner_rect.bottom - hint_surf.get_height() - 30
+        screen.blit(hint_surf, (hint_x, hint_y))
